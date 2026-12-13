@@ -21,6 +21,8 @@ public class Store {
         public long expiryDay;
         public boolean hasCard = true;   // 有月卡
         public boolean hasTask = false;  // 有每日任务
+        public long boughtDay;           // 买卡那天
+        public int days = 30;            // 买了多少天
         public List<Long> done = new ArrayList<Long>();      // 月卡领过的天
         public List<Long> taskDone = new ArrayList<Long>();  // 任务做完的天
 
@@ -99,6 +101,8 @@ public class Store {
                 g.expiryDay = o.optLong("expiry", 0);
                 g.hasCard = o.optBoolean("hasCard", true);
                 g.hasTask = o.optBoolean("hasTask", false);
+                g.days = o.optInt("days", 30);
+                g.boughtDay = o.optLong("bought", g.expiryDay - g.days + 1);
                 readDays(o.optJSONArray("done"), g.done);
                 readDays(o.optJSONArray("task"), g.taskDone);
                 out.add(g);
@@ -128,6 +132,8 @@ public class Store {
                 o.put("expiry", g.expiryDay);
                 o.put("hasCard", g.hasCard);
                 o.put("hasTask", g.hasTask);
+                o.put("days", g.days);
+                o.put("bought", g.boughtDay);
                 o.put("done", toJson(g.done));
                 o.put("task", toJson(g.taskDone));
                 arr.put(o);
