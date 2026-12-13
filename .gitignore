@@ -1,6 +1,5 @@
 build/
 *.keystore
 *.idsig
-月卡签到.apk
-tools/mock.png
+每日打卡.apk
 .DS_Store

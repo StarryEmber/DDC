@@ -2,7 +2,13 @@
 
 一个只管一件事的 Android 小应用：**提醒你每天把几款手游的月卡领了、每日任务清了。**
 
-![界面预览](docs/preview.png)
+```
+变体：标准（yellow / neutral / standard / plain / standard / calm）
+主视觉：今日待办的大数字看板，数字全部来自真实打卡数据
+页面类型：总览（控制台），表单与对话框沿用同一套部件
+```
+
+![浅色主题](docs/screen-light.png)
 
 ## 它解决什么
 
@@ -21,15 +27,15 @@ DDC 就是把这些「每天要做的小事」收在一屏里：今天还差几�
   月卡：明日方舟
   任务：碧蓝航线
   ```
-- **到期提醒**：月卡剩 3 天以内转橙色，过期标红；通知里会带一句「还剩 2 天，要续吗」
+- **到期提醒**：月卡剩 3 天以内显示为墨色加重，过期写「月卡到期」；通知里会带一句「还剩 2 天，要续吗」
 - **续 30 天**：长按菜单里，没过期顺延，过期了从今天重新起算
 - **一键进游戏**：绑定应用后点游戏名直接跳转
 - **重启不丢**：开机后提醒自动重排
 
 ## 安装
 
-从 [Releases](https://github.com/StarryEmber/DDC/releases/latest) 下载 `DDC-0.2.apk`
-（也可以直接拿仓库里的 [dist/DDC-0.2.apk](dist/DDC-0.2.apk)），传到手机上点开安装。
+从 [Releases](https://github.com/StarryEmber/DDC/releases/latest) 下载最新 APK
+（也可以直接拿仓库里的 `dist/` 目录），传到手机上点开安装。
 首次安装需要允许「安装未知应用」；首次启动会弹一次「此应用专为旧版 Android 系统打造」，点确定即可。
 
 > 只在 Android 16 的 vivo 上真机验证过，其他机型未测。
@@ -46,7 +52,7 @@ apt-get install -y openjdk-21-jdk-headless aapt zipalign apksigner android-sdk-p
 然后：
 
 ```bash
-./build.sh          # 产出 月卡签到.apk
+./build.sh          # 产出 每日打卡.apk
 ```
 
 可用环境变量覆盖路径：`ANDROID_JAR`、`DXJAR`、`OUT_APK`。
@@ -76,10 +82,11 @@ src/com/dsh/monthcard/
   Alarms.java                AlarmManager 排下一次提醒
   RemindReceiver.java        到点弹通知，并排下一次
   BootReceiver.java          开机 / 更新后重排
-res/                         图标与通知小图标
+  Ef.java                    主题：纸/墨/酸黄的配色、切角与斜线纹自绘部件
+res/                         图标、通知小图标、浅色与深色主题资源（values-night）
+assets/fonts/                Saira 的两个静态实例 + OFL 许可证
 build.sh                     打包脚本
 tools/makeicon.py            生成图标（纯标准库，无 Pillow 依赖）
-tools/mock.py                按实际尺寸画界面预览图
 tools/test/CalcTest.java     计算逻辑测试
 ```
 
@@ -90,7 +97,8 @@ tools/test/CalcTest.java     计算逻辑测试
   并补权限申请逻辑。
 - 国产 ROM 的后台限制可能吃掉闹钟，需要手动允许自启动 / 关闭电池优化。
 - 不做自动签到：那要操控游戏本身，有风险，没实现。
-- 界面目前是 demo 风格（深色底 + 蓝色强调色），换主题改 `MainActivity` 顶部几个颜色常量即可。
+- 动效只做了按下反馈，没有入场序列（用的是 `calm` 变体，本来就去掉入场）。
+- 空状态铺了斜线纹，但还没在真机上截过图。
 
 ## 真机验证（2026-12-14，Android 16 / vivo）
 
@@ -98,6 +106,19 @@ tools/test/CalcTest.java     计算逻辑测试
 - 「试一下通知」2 秒后弹出，文案与设计一致
 - `dumpsys alarm` 确认精确闹钟排到 21:00:00（`RTC_WAKEUP`）
 - 点游戏名能跳进已绑定的游戏
+- v0.4 换成纸色 + 酸黄的界面后，浅色/深色两套都在这台机器上看过（深色是临时切系统主题验证的，已还原）
+
+## 界面
+
+浅色是主主题，深色是另一套完整配色（命令栏两套都是深色），跟随系统切换。
+
+| 浅色 | 深色 |
+| --- | --- |
+| ![浅色](docs/screen-light.png) | ![深色](docs/screen-dark.png) |
+
+界面里的拉丁字体是 [Saira](https://github.com/google/fonts/tree/main/ofl/saira)（SIL OFL 1.1），
+许可证随包放在 `assets/fonts/Saira-OFL.txt`；中文用系统黑体。界面规范参考了
+「终末地风味」的一套设计规则：单一强调色、切角表示可点击、细线分区、宽体英文配粗体中文。
 
 ## License
 

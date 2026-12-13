@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -16,8 +15,8 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -32,28 +31,20 @@ import java.util.List;
 
 public class MainActivity extends Activity {
 
-    private static final int BG = 0xFF0F1115;
-    private static final int CARD = 0xFF1A1D25;
-    private static final int TEXT = 0xFFF2F5FA;
-    private static final int SUB = 0xFF8A93A6;
-    private static final int ACCENT = 0xFF4C8DFF;
-    private static final int GOOD = 0xFF2FBF8F;
-    private static final int BAD = 0xFFE0616F;
-    private static final int[] PALETTE = {
-            0xFF4C8DFF, 0xFF2FBF8F, 0xFFFF9F43, 0xFFE0616F, 0xFF9B7BFF, 0xFF35C3D6
-    };
-
     private Store store;
     private LinearLayout listBox;
-    private TextView summaryView;
-    private TextView remindView;
+    private LinearLayout statBox;
+    private TextView fieldRow;
+    private TextView whenView;
+    private TextView emptyBox;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        Ef.init(this);
+        getWindow().setStatusBarColor(Ef.COMMAND);
+        getWindow().setNavigationBarColor(Ef.paper);
         setContentView(buildUi());
         refresh();
         Alarms.schedule(this);
@@ -69,218 +60,392 @@ public class MainActivity extends Activity {
 
     private View buildUi() {
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(BG);
+        sv.setBackgroundColor(Ef.paper);
         sv.setFillViewport(true);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(26), dp(18), dp(30));
         sv.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(label("月卡签到", 25, TEXT, true),
-                new LinearLayout.LayoutParams(0, -2, 1f));
-        top.addView(label(dateText(), 12, SUB, false));
-        root.addView(top);
+        // 命令栏：两套主题都是深色
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Ef.COMMAND);
+        bar.setPadding(dp(16), 0, dp(16), 0);
 
-        summaryView = label("", 15, SUB, false);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.topMargin = dp(9);
-        sp.bottomMargin = dp(18);
-        root.addView(summaryView, sp);
+        View mark = new View(this);
+        mark.setBackgroundColor(Ef.signal);
+        bar.addView(mark, new LinearLayout.LayoutParams(dp(8), dp(8)));
+
+        TextView brand = lab("DDC", 14, Ef.COMMAND_TEXT);
+        brand.setLetterSpacing(0.2f);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+        blp.leftMargin = dp(9);
+        bar.addView(brand, blp);
+
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        whenView = fld("", 11, Ef.COMMAND_DIM);
+        whenView.setLetterSpacing(0.12f);
+        bar.addView(whenView);
+
+        root.addView(bar, new LinearLayout.LayoutParams(-1, dp(40)));
+        root.addView(triStrip(), new LinearLayout.LayoutParams(-1, dp(3)));
+
+        // 内容
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(20), dp(16), dp(28));
+
+        TextView eyebrow = lab("// DAILY CHECK", 11, Ef.ink2);
+        eyebrow.setLetterSpacing(0.14f);
+        eyebrow.setAllCaps(false);
+        body.addView(eyebrow);
+
+        TextView title = cn("每日打卡", 30, Ef.ink, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.topMargin = dp(3);
+        body.addView(title, tlp);
+
+        fieldRow = fld("", 13, Ef.ink2);
+        fieldRow.setLetterSpacing(0.02f);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-2, -2);
+        flp.topMargin = dp(7);
+        body.addView(fieldRow, flp);
+
+        LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(-1, dp(1));
+        r1.topMargin = dp(16);
+        r1.bottomMargin = dp(2);
+        body.addView(rule(), r1);
+
+        statBox = new LinearLayout(this);
+        statBox.setOrientation(LinearLayout.HORIZONTAL);
+        body.addView(statBox, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, dp(1));
+        r2.topMargin = dp(6);
+        r2.bottomMargin = dp(4);
+        body.addView(rule(), r2);
 
         listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
-        root.addView(listBox, new LinearLayout.LayoutParams(-1, -2));
+        body.addView(listBox, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView add = label("＋  添加游戏", 16, 0xFFFFFFFF, true);
+        emptyBox = cn("还没有游戏。加一个之后，这里会按游戏列出每天要做的两件事："
+                + "领月卡、清每日任务。", 15, Ef.ink2, false);
+        emptyBox.setBackgroundColor(Ef.paper);
+        emptyBox.setPadding(dp(14), dp(10), dp(14), dp(10));
+        emptyBox.setLineSpacing(dp(3), 1.4f);
+
+        // 主要操作：触屏上静止就是黄底
+        TextView add = lab("＋  添加游戏", 15, Ef.onSignal);
         add.setGravity(Gravity.CENTER);
-        add.setPadding(0, dp(15), 0, dp(15));
-        add.setBackground(round(ACCENT, 14));
+        add.setLetterSpacing(0.04f);
+        add.setBackground(pressable(Ef.signal, 8));
         add.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 editDialog(-1);
             }
         });
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
-        alp.topMargin = dp(6);
-        root.addView(add, alp);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, dp(52));
+        alp.topMargin = dp(8);
+        body.addView(add, alp);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-
-        remindView = label("", 13, SUB, false);
-        remindView.setGravity(Gravity.CENTER);
-        remindView.setPadding(0, dp(12), 0, dp(12));
-        remindView.setBackground(stroke(0xFF2B303A, 12));
-        remindView.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                pickTime();
-            }
-        });
-        LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(0, -2, 1f);
-        row.addView(remindView, r1);
-
-        TextView test = label("试一下通知", 13, SUB, false);
-        test.setGravity(Gravity.CENTER);
-        test.setPadding(0, dp(12), 0, dp(12));
-        test.setBackground(stroke(0xFF2B303A, 12));
-        test.setOnClickListener(new View.OnClickListener() {
+        row.addView(smallButton("试一下通知", new View.OnClickListener() {
             public void onClick(View v) {
                 Alarms.test(MainActivity.this);
                 Toast.makeText(MainActivity.this, "2 秒后会弹一条通知", Toast.LENGTH_SHORT).show();
             }
+        }), new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView setTime = smallButton("改提醒时间", new View.OnClickListener() {
+            public void onClick(View v) {
+                pickTime();
+            }
         });
-        LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(0, -2, 1f);
-        r2.leftMargin = dp(10);
-        row.addView(test, r2);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1f);
+        rp.leftMargin = dp(10);
+        row.addView(setTime, rp);
 
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-        rlp.topMargin = dp(14);
-        root.addView(row, rlp);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = dp(12);
+        body.addView(row, rowLp);
 
-        TextView hint = label("点圆形按钮打卡 · 长按卡片可编辑或删除", 11, 0xFF5E6675, false);
+        TextView hint = cn("长按一行可以编辑、续期或删除", 12, Ef.ink2, false);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
-        hlp.topMargin = dp(22);
-        root.addView(hint, hlp);
+        hlp.topMargin = dp(20);
+        body.addView(hint, hlp);
 
+        root.addView(body, new LinearLayout.LayoutParams(-1, -2));
         return sv;
     }
 
     private void refresh() {
         List<Store.Game> gs = store.games();
         long today = Store.today();
-        listBox.removeAllViews();
-        int undone = 0;
+
+        int pending = 0;
+        int missed = 0;
         for (int i = 0; i < gs.size(); i++) {
             Store.Game g = gs.get(i);
-            if (g.hasCard && !g.isDone(today)) undone++;
-            if (g.hasTask && !g.isTaskDone(today)) undone++;
+            if (g.hasCard) {
+                if (!g.isDone(today)) pending++;
+                missed += g.missed(today);
+            }
+            if (g.hasTask) {
+                if (!g.isTaskDone(today)) pending++;
+                missed += g.taskMissed(today);
+            }
         }
-        for (int i = 0; i < gs.size(); i++) {
-            listBox.addView(card(gs.get(i), i, today));
-        }
-        if (gs.isEmpty()) {
-            summaryView.setText("还没有游戏，点下面加一个");
-            summaryView.setTextColor(SUB);
-        } else if (undone == 0) {
-            summaryView.setText("今天全部做完了");
-            summaryView.setTextColor(GOOD);
-        } else {
-            summaryView.setText("今天还差 " + undone + " 项 · 共 " + gs.size() + " 个游戏");
-            summaryView.setTextColor(SUB);
-        }
-        remindView.setText("每日提醒  " + two(store.hour()) + ":" + two(store.minute()));
+
+        pendingCount = pending;
+        whenView.setText(dateText());
+        fieldRow.setText(gs.size() + " 个游戏 │ 待办 " + pending + " 项 │ "
+                + two(store.hour()) + ":" + two(store.minute()) + " 提醒");
+
+        buildStats(pending, gs.size(), missed);
+        buildList(gs, today);
     }
 
-    private View card(final Store.Game g, final int index, long today) {
+    private int pendingCount;
+
+    private void buildStats(int pending, int games, int missed) {
+        statBox.removeAllViews();
+        statBox.setGravity(Gravity.CENTER_VERTICAL);
+        statBox.addView(statCell("待办", two(pending), pending > 0),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        statBox.addView(vRule(), new LinearLayout.LayoutParams(dp(1), dp(44)));
+        statBox.addView(statCell("游戏", two(games), false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        statBox.addView(vRule(), new LinearLayout.LayoutParams(dp(1), dp(44)));
+        statBox.addView(statCell("漏签", two(missed), false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+    }
+
+    private View statCell(String label, String value, boolean hot) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(0, dp(12), 0, dp(12));
+
+        TextView v = fld(value, 32, hot ? Ef.onSignal : Ef.ink);
+        v.setTypeface(Ef.label());
+        v.setFontFeatureSettings("tnum");
+        v.setIncludeFontPadding(false);
+        // 左右内边距两边都留，垫黄时数字才不会跳位
+        v.setPadding(dp(6), dp(3), dp(6), dp(3));
+        if (hot) v.setBackgroundColor(Ef.signal);
+        c.addView(v, new LinearLayout.LayoutParams(-2, -2));
+
+        TextView l = cn(label, 12, Ef.ink2, false);
+        l.setPadding(dp(6), 0, 0, 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = dp(6);
+        c.addView(l, lp);
+        return c;
+    }
+
+    private void buildList(List<Store.Game> gs, long today) {
+        listBox.removeAllViews();
+        if (gs.isEmpty()) {
+            listBox.addView(emptyState(), new LinearLayout.LayoutParams(-1, -2));
+            return;
+        }
+        for (int i = 0; i < gs.size(); i++) {
+            listBox.addView(row(gs.get(i), i, today));
+            if (i < gs.size() - 1) listBox.addView(rule(), new LinearLayout.LayoutParams(-1, dp(1)));
+        }
+    }
+
+    private View emptyState() {
+        LinearLayout frame = new LinearLayout(this);
+        frame.setGravity(Gravity.CENTER);
+        frame.setPadding(dp(18), dp(26), dp(18), dp(26));
+        frame.setBackground(new Ef.Hatch(Ef.paper, withAlpha(Ef.ink, 0.14f), dp(9.2f), dp(1.2f)));
+        frame.addView(emptyBox);
+        return frame;
+    }
+
+    private View row(final Store.Game g, final int index, long today) {
         final boolean cardDone = g.isDone(today);
         final boolean taskDone = g.isTaskDone(today);
         long left = g.left(today);
+        boolean current = (g.hasCard && !cardDone) || (g.hasTask && !taskDone);
 
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.HORIZONTAL);
-        c.setGravity(Gravity.CENTER_VERTICAL);
-        c.setBackground(round(CARD, 16));
-        c.setPadding(dp(14), dp(13), dp(12), dp(13));
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
-        clp.bottomMargin = dp(9);
-        c.setLayoutParams(clp);
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(0, dp(13), 0, dp(13));
 
-        View dot = new View(this);
-        GradientDrawable dd = new GradientDrawable();
-        dd.setShape(GradientDrawable.OVAL);
-        dd.setColor(g.color);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(9), dp(9));
-        dlp.rightMargin = dp(12);
-        dlp.gravity = Gravity.TOP;
-        dlp.topMargin = dp(6);
-        c.addView(dot, dlp);
-        dot.setBackground(dd);
+        // 第一行：编号 + 右侧字段
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout mid = new LinearLayout(this);
-        mid.setOrientation(LinearLayout.VERTICAL);
+        TextView tag = lab("No." + two(index + 1), 12, current ? Ef.onSignal : Ef.tagFg);
+        tag.setLetterSpacing(0.08f);
+        tag.setFontFeatureSettings("tnum");
+        tag.setBackground(new Ef.Cut(current ? Ef.signal : Ef.tagBg, 0, dp(7), Ef.BR, 0));
+        tag.setPadding(dp(7), dp(3), dp(10), dp(3));
+        head.addView(tag);
 
-        TextView nm = label(g.name, 16, TEXT, true);
-        nm.setSingleLine(true);
-        nm.setEllipsize(TextUtils.TruncateAt.END);
-        mid.addView(nm);
+        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        StringBuilder sb = new StringBuilder();
+        TextView meta = fld(metaText(g, left), 13, metaColor(g, left));
+        meta.setLetterSpacing(0.02f);
+        meta.setFontFeatureSettings("tnum");
+        head.addView(meta);
+
+        r.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        // 第二行：名称 + 操作
+        LinearLayout nameRow = new LinearLayout(this);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        nameRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
+        nlp.topMargin = dp(7);
+
+        TextView name = cn(g.name, 17, Ef.ink, true);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        nameRow.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+
         if (g.hasCard) {
-            if (left > 0) sb.append("剩 ").append(left).append(" 天");
-            else sb.append("月卡到期");
-            sb.append(" · 连续 ").append(g.streak(today)).append(" 天");
-        }
-        if (g.hasTask) {
-            if (sb.length() > 0) sb.append(" · ");
-            sb.append("任务 ").append(g.taskStreak(today)).append(" 天");
-        }
-        int ms = (g.hasCard ? g.missed(today) : 0) + (g.hasTask ? g.taskMissed(today) : 0);
-        if (ms > 0) sb.append(" · 漏 ").append(ms);
-        if (g.reward != null && g.reward.length() > 0) sb.append(" · ").append(g.reward);
-
-        int subColor = SUB;
-        if (g.hasCard && left <= 0) subColor = BAD;
-        else if (g.hasCard && left <= 3) subColor = 0xFFFF9F43;
-        TextView sub = label(sb.toString(), 12, subColor, false);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-        slp.topMargin = dp(3);
-        mid.addView(sub, slp);
-        mid.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                List<Store.Game> gs = store.games();
-                if (index < gs.size() && gs.get(index).pkg != null && gs.get(index).pkg.length() > 0) {
-                    openGame(gs.get(index).pkg);
-                }
-            }
-        });
-        c.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        LinearLayout btns = new LinearLayout(this);
-        btns.setOrientation(LinearLayout.HORIZONTAL);
-        btns.setGravity(Gravity.CENTER_VERTICAL);
-        if (g.hasCard) {
-            btns.addView(pill(cardDone ? "已领" : "月卡", cardDone, new View.OnClickListener() {
+            nameRow.addView(chip(cardDone ? "已领" : "月卡", cardDone, new View.OnClickListener() {
                 public void onClick(View v) {
                     toggleCard(index);
                 }
             }));
         }
         if (g.hasTask) {
-            btns.addView(pill(taskDone ? "已做" : "任务", taskDone, new View.OnClickListener() {
+            nameRow.addView(chip(taskDone ? "已做" : "任务", taskDone, new View.OnClickListener() {
                 public void onClick(View v) {
                     toggleTask(index);
                 }
             }));
         }
-        c.addView(btns, new LinearLayout.LayoutParams(-2, -2));
+        r.addView(nameRow, nlp);
 
-        View.OnLongClickListener longPress = new View.OnLongClickListener() {
+        // 第三行：细项
+        String detail = detailText(g, today);
+        if (detail.length() > 0) {
+            TextView d = fld(detail, 13, Ef.ink2);
+            d.setLetterSpacing(0.02f);
+            d.setFontFeatureSettings("tnum");
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
+            dlp.topMargin = dp(4);
+            r.addView(d, dlp);
+        }
+
+        View.OnLongClickListener lp = new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
                 menu(index);
                 return true;
             }
         };
-        // 文字区自己吃掉了长按，必须单独挂一遍，否则按在名字上没反应
-        mid.setOnLongClickListener(longPress);
-        c.setOnLongClickListener(longPress);
-        return c;
+        r.setOnLongClickListener(lp);
+        name.setOnLongClickListener(lp);
+
+        return r;
     }
 
-    private TextView pill(String text, boolean done, View.OnClickListener l) {
-        TextView b = label(text, 12, done ? 0xFF06201A : ACCENT, true);
+    private String metaText(Store.Game g, long left) {
+        if (!g.hasCard) return "每日任务";
+        if (left > 0) return "剩 " + left + " 天";
+        return "月卡到期";
+    }
+
+    private int metaColor(Store.Game g, long left) {
+        // 红色只留给删除，告警一律用墨色加重
+        if (g.hasCard && left <= 3) return Ef.ink;
+        return Ef.ink2;
+    }
+
+    private String detailText(Store.Game g, long today) {
+        StringBuilder sb = new StringBuilder();
+        if (g.hasCard) {
+            sb.append("连续 ").append(g.streak(today)).append(" 天");
+            int m = g.missed(today);
+            if (m > 0) sb.append(" │ 漏 ").append(m);
+        }
+        if (g.hasTask) {
+            if (sb.length() > 0) sb.append(" │ ");
+            sb.append("任务连续 ").append(g.taskStreak(today)).append(" 天");
+            int m = g.taskMissed(today);
+            if (m > 0) sb.append(" │ 漏 ").append(m);
+        }
+        if (g.reward != null && g.reward.length() > 0) {
+            if (sb.length() > 0) sb.append(" │ ");
+            sb.append(g.reward);
+        }
+        return sb.toString();
+    }
+
+    /** 可以按的块：一律切掉右下角 */
+    private TextView chip(String text, boolean done, View.OnClickListener l) {
+        TextView b = lab(text, 13, done ? Ef.ink2 : Ef.onSignal);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(10), dp(8), dp(10), dp(8));
-        b.setBackground(done ? round(GOOD, 16) : stroke(ACCENT, 16));
+        b.setLetterSpacing(0.04f);
+        b.setMinHeight(dp(48));
+        b.setBackground(pressable(done ? Ef.chip : Ef.signal, 8));
+        b.setPadding(dp(14), 0, dp(14), 0);
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.leftMargin = dp(6);
+        lp.leftMargin = dp(8);
         b.setLayoutParams(lp);
         return b;
+    }
+
+    private TextView smallButton(String text, View.OnClickListener l) {
+        TextView b = cn(text, 14, Ef.ink, false);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(48));
+        b.setBackground(pressable(Ef.chip, 8));
+        b.setOnClickListener(l);
+        return b;
+    }
+
+
+    /** 按下去压一层墨，对应「机械」的瞬时反馈 */
+    private android.graphics.drawable.Drawable pressable(int fill, float cutDp) {
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed},
+                new Ef.Cut(mix(fill, Ef.ink, 0.16f), 0, dp(cutDp), Ef.BR, 0));
+        s.addState(new int[]{}, new Ef.Cut(fill, 0, dp(cutDp), Ef.BR, 0));
+        return s;
+    }
+
+    private static int mix(int a, int b, float t) {
+        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+        int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+        int r = (int) (ar + (br - ar) * t), g = (int) (ag + (bg - ag) * t), bl = (int) (ab + (bb - ab) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    private View triStrip() {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.HORIZONTAL);
+        int[] cs = {Ef.TRI_A, Ef.signal, Ef.TRI_C};
+        for (int c : cs) {
+            View v = new View(this);
+            v.setBackgroundColor(c);
+            t.addView(v, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        return t;
+    }
+
+    private View rule() {
+        View v = new View(this);
+        v.setBackgroundColor(Ef.rule);
+        return v;
+    }
+
+    private View vRule() {
+        View v = new View(this);
+        v.setBackgroundColor(Ef.rule);
+        return v;
     }
 
     // ---------- 操作 ----------
@@ -293,8 +458,7 @@ public class MainActivity extends Activity {
         g.toggle(t);
         store.save(gs);
         refresh();
-        Toast.makeText(this, g.name + (g.isDone(t) ? " · 月卡已领" : " · 取消月卡"),
-                Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, g.name + (g.isDone(t) ? " · 月卡已领" : " · 取消月卡"), Toast.LENGTH_SHORT).show();
     }
 
     private void toggleTask(int index) {
@@ -305,8 +469,7 @@ public class MainActivity extends Activity {
         g.toggleTask(t);
         store.save(gs);
         refresh();
-        Toast.makeText(this, g.name + (g.isTaskDone(t) ? " · 任务已完成" : " · 取消任务"),
-                Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, g.name + (g.isTaskDone(t) ? " · 任务已完成" : " · 取消任务"), Toast.LENGTH_SHORT).show();
     }
 
     private void openGame(String pkg) {
@@ -325,9 +488,10 @@ public class MainActivity extends Activity {
 
     private void menu(final int index) {
         final String[] items = {"打开游戏", "续 30 天", "编辑", "删除"};
-        new AlertDialog.Builder(this)
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("No." + two(index + 1))
                 .setItems(items, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+                    public void onClick(DialogInterface dlg, int w) {
                         if (w == 0) {
                             List<Store.Game> gs = store.games();
                             if (index < gs.size() && gs.get(index).pkg != null && gs.get(index).pkg.length() > 0) {
@@ -344,7 +508,9 @@ public class MainActivity extends Activity {
                         }
                     }
                 })
-                .show();
+                .create();
+        d.show();
+        styleDialog(d);
     }
 
     private void renew(int index) {
@@ -352,7 +518,7 @@ public class MainActivity extends Activity {
         if (index < 0 || index >= gs.size()) return;
         Store.Game g = gs.get(index);
         long today = Store.today();
-        if (g.expiryDay < today) g.startDay = today; // 过期了重新起算，漏签统计别背着旧账
+        if (g.expiryDay < today) g.startDay = today;
         long base = Math.max(g.expiryDay, today - 1);
         g.expiryDay = base + 30;
         g.hasCard = true;
@@ -362,10 +528,11 @@ public class MainActivity extends Activity {
     }
 
     private void confirmDelete(final int index) {
-        new AlertDialog.Builder(this)
-                .setMessage("删掉这条记录？签到的历史也会一起没。")
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("// 删除")
+                .setMessage("删掉这条记录？打卡历史也会一起没。")
                 .setPositiveButton("删除", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+                    public void onClick(DialogInterface dlg, int w) {
                         List<Store.Game> gs = store.games();
                         if (index >= 0 && index < gs.size()) {
                             gs.remove(index);
@@ -375,7 +542,12 @@ public class MainActivity extends Activity {
                     }
                 })
                 .setNegativeButton("取消", null)
-                .show();
+                .create();
+        d.show();
+        styleDialog(d);
+        if (d.getButton(AlertDialog.BUTTON_POSITIVE) != null) {
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Ef.danger);
+        }
     }
 
     private void pickTime() {
@@ -394,9 +566,11 @@ public class MainActivity extends Activity {
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(12), dp(20), 0);
+        box.setPadding(dp(20), dp(10), dp(20), 0);
 
-        final EditText nameEt = field(editing != null ? editing.name : "", "游戏名，例如 碧蓝航线", false);
+        TextView hint = cn("游戏名", 13, Ef.ink2, false);
+        box.addView(hint);
+        final EditText nameEt = field(editing != null ? editing.name : "", "例如 碧蓝航线", false);
         box.addView(nameEt);
 
         LinearLayout cbRow = new LinearLayout(this);
@@ -404,32 +578,32 @@ public class MainActivity extends Activity {
         cbRow.setPadding(0, dp(10), 0, 0);
         final CheckBox cbCard = new CheckBox(this);
         cbCard.setText("有月卡");
-        cbCard.setTextColor(TEXT);
         cbCard.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         cbCard.setChecked(editing == null || editing.hasCard);
         final CheckBox cbTask = new CheckBox(this);
         cbTask.setText("有每日任务");
-        cbTask.setTextColor(TEXT);
         cbTask.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         cbTask.setChecked(editing != null && editing.hasTask);
         cbRow.addView(cbCard, new LinearLayout.LayoutParams(0, -2, 1f));
         cbRow.addView(cbTask, new LinearLayout.LayoutParams(0, -2, 1f));
         box.addView(cbRow);
 
+        box.addView(cn("月卡还剩几天", 13, Ef.ink2, false));
         String days = editing != null ? String.valueOf(Math.max(1, editing.left(Store.today()))) : "30";
-        final EditText daysEt = field(days, "月卡还剩几天", true);
+        final EditText daysEt = field(days, "30", true);
         box.addView(daysEt);
 
-        final EditText rewardEt = field(editing != null ? editing.reward : "",
-                "每天奖励，例如 90 原石（可留空）", false);
+        box.addView(cn("每天奖励", 13, Ef.ink2, false));
+        final EditText rewardEt = field(editing != null ? editing.reward : "", "可留空", false);
         box.addView(rewardEt);
 
         final String[] picked = {editing != null && editing.pkg != null ? editing.pkg : ""};
-        final TextView pkgView = label("", 13, ACCENT, false);
-        pkgView.setPadding(0, dp(12), 0, dp(6));
-        pkgView.setText(picked[0].length() == 0
-                ? "绑定应用：未选择（点这里选，可一键打开游戏）"
-                : "绑定应用：" + appLabel(picked[0]));
+        final TextView pkgView = cn(picked[0].length() == 0
+                ? "绑定应用：未选择" : "绑定应用：" + appLabel(picked[0]), 14, Ef.ink, false);
+        pkgView.setBackground(new Ef.Cut(Ef.chip, 0, dp(8), Ef.BR, 0));
+        pkgView.setPadding(dp(12), dp(12), dp(12), dp(12));
+        pkgView.setMinHeight(dp(48));
+        pkgView.setGravity(Gravity.CENTER_VERTICAL);
         pkgView.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 chooseApp(picked, pkgView, nameEt);
@@ -437,16 +611,18 @@ public class MainActivity extends Activity {
         });
         box.addView(pkgView);
 
-        new AlertDialog.Builder(this)
-                .setTitle(editing == null ? "添加游戏" : "编辑游戏")
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(editing == null ? "// 添加游戏" : "// 编辑游戏")
                 .setView(box)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+                    public void onClick(DialogInterface dlg, int w) {
                         saveGame(index, nameEt, daysEt, rewardEt, picked, cbCard, cbTask);
                     }
                 })
                 .setNegativeButton("取消", null)
-                .show();
+                .create();
+        d.show();
+        styleDialog(d);
     }
 
     private void saveGame(int index, EditText nameEt, EditText daysEt, EditText rewardEt,
@@ -476,7 +652,6 @@ public class MainActivity extends Activity {
         } else {
             g = new Store.Game();
             g.startDay = Store.today();
-            g.color = PALETTE[gs.size() % PALETTE.length];
             gs.add(g);
         }
         g.name = name;
@@ -511,10 +686,10 @@ public class MainActivity extends Activity {
         final String[] labels = new String[items.size()];
         for (int i = 0; i < items.size(); i++) labels[i] = labelOf(items.get(i));
 
-        new AlertDialog.Builder(this)
-                .setTitle("选一个应用")
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("// 选择应用")
                 .setItems(labels, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+                    public void onClick(DialogInterface dlg, int w) {
                         picked[0] = items.get(w).activityInfo.packageName;
                         pkgView.setText("绑定应用：" + labels[w]);
                         if (nameEt.getText().toString().trim().length() == 0) {
@@ -523,7 +698,18 @@ public class MainActivity extends Activity {
                     }
                 })
                 .setNegativeButton("取消", null)
-                .show();
+                .create();
+        d.show();
+        styleDialog(d);
+    }
+
+    private void styleDialog(AlertDialog d) {
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new Ef.Board(dp(26), dp(5)));
+        }
+        if (d.getButton(AlertDialog.BUTTON_NEGATIVE) != null) {
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Ef.ink2);
+        }
     }
 
     private String labelOf(ResolveInfo ri) {
@@ -551,12 +737,38 @@ public class MainActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    private TextView label(String s, float size, int color, boolean bold) {
+    private static int withAlpha(int color, float a) {
+        return (color & 0x00FFFFFF) | (((int) (255 * a)) << 24);
+    }
+
+    private TextView base(String s, float sp, int color) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    /** 宽体拉丁：标签、眉标、按钮、字标 */
+    private TextView lab(String s, float sp, int color) {
+        TextView t = base(s, sp, color);
+        t.setTypeface(Ef.label());
+        return t;
+    }
+
+    /** 宽体等宽数字：编号、日期、计数 */
+    private TextView fld(String s, float sp, int color) {
+        TextView t = base(s, sp, color);
+        t.setTypeface(Ef.field());
+        t.setFontFeatureSettings("tnum");
+        return t;
+    }
+
+    /** 中文黑体 */
+    private TextView cn(String s, float sp, int color, boolean bold) {
+        TextView t = base(s, sp, color);
+        t.setTypeface(Typeface.create(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL));
         return t;
     }
 
@@ -564,29 +776,18 @@ public class MainActivity extends Activity {
         EditText e = new EditText(this);
         e.setText(value);
         e.setHint(hint);
-        e.setHintTextColor(0xFF6E7686);
-        e.setTextColor(TEXT);
+        e.setHintTextColor(Ef.ink2);
+        e.setTextColor(Ef.ink);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         if (number) e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        else e.setInputType(InputType.TYPE_CLASS_TEXT);
+        e.setBackground(new Ef.Cut(Ef.panel, Ef.rule, 0, Ef.NONE, dp(1)));
+        e.setPadding(dp(10), dp(8), dp(10), dp(8));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(6);
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(8);
         e.setLayoutParams(lp);
         return e;
-    }
-
-    private GradientDrawable round(int color, float r) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(r));
-        return d;
-    }
-
-    private GradientDrawable stroke(int color, float r) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(0x00000000);
-        d.setCornerRadius(dp(r));
-        d.setStroke(dp(1), color);
-        return d;
     }
 
     private String two(int v) {
@@ -595,8 +796,8 @@ public class MainActivity extends Activity {
 
     private String dateText() {
         Calendar c = Calendar.getInstance();
-        String[] w = {"周日", "周一", "周二", "周三", "周四", "周五", "周六"};
-        return (c.get(Calendar.MONTH) + 1) + "月" + c.get(Calendar.DAY_OF_MONTH) + "日 "
-                + w[c.get(Calendar.DAY_OF_WEEK) - 1];
+        String[] w = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+        return c.get(Calendar.YEAR) + "." + two(c.get(Calendar.MONTH) + 1) + "."
+                + two(c.get(Calendar.DAY_OF_MONTH)) + " " + w[c.get(Calendar.DAY_OF_WEEK) - 1];
     }
 }

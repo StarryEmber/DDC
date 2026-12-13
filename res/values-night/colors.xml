@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#191919</color>
+    <color name="ink">#EDEDED</color>
+    <color name="command">#161616</color>
+</resources>

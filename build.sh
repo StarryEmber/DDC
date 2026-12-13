@@ -7,7 +7,7 @@ AJ="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
 DXJAR="${DXJAR:-$ROOT/../tools/r30/dx.jar}"
 D8JAR="${D8JAR:-$ROOT/../tools/d8.jar}"
 B="$ROOT/build"
-OUT="${OUT_APK:-$ROOT/月卡签到.apk}"
+OUT="${OUT_APK:-$ROOT/每日打卡.apk}"
 
 [ -f "$AJ" ] || { echo "缺少 android.jar: $AJ"; exit 1; }
 
@@ -15,7 +15,7 @@ rm -rf "$B"
 mkdir -p "$B/gen" "$B/classes" "$B/dex"
 
 echo "== 1/6 生成 R.java"
-aapt package -f -m -J "$B/gen" -M "$ROOT/AndroidManifest.xml" -S "$ROOT/res" -I "$AJ"
+aapt package -f -m -J "$B/gen" -M "$ROOT/AndroidManifest.xml" -S "$ROOT/res" -A "$ROOT/assets" -I "$AJ"
 
 echo "== 2/6 编译 Java"
 find "$ROOT/src" "$B/gen" -name '*.java' > "$B/sources.txt"
@@ -35,7 +35,7 @@ fi
 [ -f "$B/classes.dex" ] || { echo "dex 生成失败"; exit 1; }
 
 echo "== 4/6 打包资源"
-aapt package -f -M "$ROOT/AndroidManifest.xml" -S "$ROOT/res" -I "$AJ" -F "$B/unsigned.apk"
+aapt package -f -M "$ROOT/AndroidManifest.xml" -S "$ROOT/res" -A "$ROOT/assets" -I "$AJ" -F "$B/unsigned.apk"
 ( cd "$B" && zip -q -X "$B/unsigned.apk" classes.dex )
 
 echo "== 5/6 对齐"
