@@ -28,7 +28,8 @@ DDC 就是把这些「每天要做的小事」收在一屏里：今天还差几�
 
 ## 安装
 
-下载 [dist/DDC-0.2.apk](dist/DDC-0.2.apk)，传到手机上点开安装。
+从 [Releases](https://github.com/StarryEmber/DDC/releases/latest) 下载 `DDC-0.2.apk`
+（也可以直接拿仓库里的 [dist/DDC-0.2.apk](dist/DDC-0.2.apk)），传到手机上点开安装。
 首次安装需要允许「安装未知应用」；首次启动会弹一次「此应用专为旧版 Android 系统打造」，点确定即可。
 
 > 只在 Android 16 的 vivo 上真机验证过，其他机型未测。
