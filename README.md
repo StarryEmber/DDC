@@ -97,3 +97,7 @@ tools/test/CalcTest.java     计算逻辑测试
 - 「试一下通知」2 秒后弹出，文案与设计一致
 - `dumpsys alarm` 确认精确闹钟排到 21:00:00（`RTC_WAKEUP`）
 - 点游戏名能跳进已绑定的游戏
+
+## License
+
+MIT © 2026 StarryEmber
