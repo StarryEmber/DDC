@@ -512,8 +512,7 @@ public class MainActivity extends Activity {
 
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.VERTICAL);
-        // 左边留出余量，拖动把手别落进系统返回手势区
-        r.setPadding(dp(18), dp(13), 0, dp(13));
+        r.setPadding(0, dp(13), 0, dp(13));
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -521,19 +520,18 @@ public class MainActivity extends Activity {
 
 
 
+        final Grip grip = new Grip(this);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(18), dp(30));
+        glp.gravity = Gravity.CENTER_VERTICAL;
+        glp.rightMargin = dp(8);
+        head.addView(grip, glp);
+
         TextView tag = lab("No." + two(index + 1), 12, current ? Ef.onSignal : Ef.tagFg);
         tag.setLetterSpacing(0.08f);
         tag.setFontFeatureSettings("tnum");
         tag.setBackground(new Ef.Cut(current ? Ef.signal : Ef.tagBg, 0, dp(7), Ef.BR, 0));
         tag.setPadding(dp(7), dp(3), dp(10), dp(3));
         head.addView(tag);
-
-        final Grip grip = new Grip(this);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(18), dp(30));
-        glp.gravity = Gravity.CENTER_VERTICAL;
-        glp.leftMargin = dp(10);
-        glp.rightMargin = dp(4);
-        head.addView(grip, glp);
 
         grip.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v, MotionEvent e) {
