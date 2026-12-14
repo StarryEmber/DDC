@@ -124,13 +124,24 @@ public class MainActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(-1, dp(40)));
         root.addView(triStrip(), new LinearLayout.LayoutParams(-1, dp(3)));
 
-        // 内容区：两页共用一块
-        android.widget.FrameLayout pages = new android.widget.FrameLayout(this);
+        // 内容区：两页共用一块，左右滑可以翻
+        SwipePager pages = new SwipePager(this);
         checkinScroll = pageCheckin();
         recordsScroll = pageRecords();
         recordsScroll.setVisibility(View.GONE);
         pages.addView(checkinScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
         pages.addView(recordsScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        pages.setOnSwipe(new SwipePager.OnSwipe() {
+            public void onSwipe(int dir) {
+                int next = currentPage + dir;
+                if (next < 0 || next > 1) return;
+                showPage(next);
+                View shown = next == 0 ? checkinScroll : recordsScroll;
+                shown.setTranslationX(dir * dp(28));
+                shown.setAlpha(0.5f);
+                shown.animate().translationX(0f).alpha(1f).setDuration(170).start();
+            }
+        });
         root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         // 底部标签栏
