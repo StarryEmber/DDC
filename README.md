@@ -15,7 +15,7 @@ _Day Day Check · 手游月卡与每日任务的打卡提醒_
 [![license](https://img.shields.io/github/license/StarryEmber/DDC)](https://github.com/StarryEmber/DDC/blob/main/LICENSE)
 [![release](https://img.shields.io/github/v/release/StarryEmber/DDC?label=release)](https://github.com/StarryEmber/DDC/releases/latest)
 [![platform](https://img.shields.io/badge/platform-Android%206%2B-blue)](https://github.com/StarryEmber/DDC)
-[![apk](https://img.shields.io/badge/APK-70%20KB-lightgrey)](https://github.com/StarryEmber/DDC/releases/latest)
+[![apk](https://img.shields.io/badge/APK-80%20KB-lightgrey)](https://github.com/StarryEmber/DDC/releases/latest)
 [![commit activity](https://img.shields.io/github/commit-activity/m/StarryEmber/DDC)](https://github.com/StarryEmber/DDC/commits/main)
 
 纯 Java 写的 Android 小应用，不用 Gradle、不引 AndroidX，装完就是本地一个列表。
@@ -30,7 +30,7 @@ _Day Day Check · 手游月卡与每日任务的打卡提醒_
 
 遇到问题或者想加功能，来 [Issues](https://github.com/StarryEmber/DDC/issues) 说一声。
 
-所有截图都是真机直接截的，没有裁剪或补画。
+所有截图都是真机直接截的，只裁掉了顶部状态栏，没有补画。
 
 ## 下载
 
@@ -44,13 +44,14 @@ _Day Day Check · 手游月卡与每日任务的打卡提醒_
 
 - **多游戏**：想加几个加几个，名字、买卡日、天数、每天奖励都能填
 - **两条独立的线**：每个游戏可以分别开「月卡」和「每日任务」，两个都开就显示两个按钮，互不影响
+- **分开查看**：记录和统计都能在顶部切「全部 / 月卡 / 每日任务」，只看其中一类
 - **打卡**：点「月卡」记为今日已领，点「任务」记为今日完成，再点一次取消
 - **一屏看完**：今天还差几项、每张月卡剩几天、连续几天、漏了几天
 - **本月记录**：31 格日历，做完了实心、漏了一部分半墨、全漏空心、今天底下一条黄
 - **点格子补记**：点某一天，每个游戏都有「月卡 / 任务」两个可点的块，漏了的补上，记错的取消
 - **按游戏看日历**：记录页顶部可以切「全部 / 单个游戏」，只看一个游戏的记录
 - **查看前几个月**：记录页「上月 / 下月」翻月份，最多能往回看 12 个月；再早的月份空着，没数据
-- **统计页**：全勤天数、漏签项数、完成率，以及每个游戏的完成率条和连续天数
+- **统计页**：全勤天数、漏签项数、完成率，以及每个游戏的完成率条；月卡和每日任务各占一行，连续天数分开算
 - **定时通知**：每天固定时间（默认 21:00，可改）弹通知，正文分两行列出没做的
 - **通知里直接打卡**：通知展开后有「月卡全领」「任务全做」，不用进 App
 - **到期提醒**：月卡剩 3 天以内加重显示，过期写「月卡到期」
@@ -68,6 +69,10 @@ _Day Day Check · 手游月卡与每日任务的打卡提醒_
 | --- | --- |
 | ![打卡](docs/screen-light.png) | ![记录](docs/screen-records.png) |
 | ![补记](docs/screen-day.png) | ![单游戏](docs/screen-game.png) |
+
+| 按任务看记录 | 按月卡统计 |
+| --- | --- |
+| ![按任务看记录](docs/screen-records-task.png) | ![按月卡统计](docs/screen-stats-card.png) |
 
 | 改提醒时间 | 深色 |
 | --- | --- |
@@ -108,7 +113,7 @@ java -cp /tmp/ct CalcTest
 ```
 AndroidManifest.xml          包名 com.dsh.monthcard，minSdk 23 / targetSdk 25
 src/com/dsh/monthcard/
-  MainActivity.java          两个页面的界面（纯代码搭建，没有 layout xml）
+  MainActivity.java          三个页面的界面（纯代码搭建，没有 layout xml）
   Ef.java                    主题：纸/墨/酸黄的配色、切角与斜线纹自绘部件
   MonthGrid.java             整月格子（自绘 View，点格子回调日期）
   WheelPicker.java           滚轮选择器
