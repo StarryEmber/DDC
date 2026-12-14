@@ -29,6 +29,7 @@ public class MonthGrid extends View {
     private int daysInMonth;
     private int offset;
     private int todayIndex = -1;
+    private int maxDay;
     private int[] kind = new int[32];
     private int cellW;
     private int cellH;
@@ -56,7 +57,8 @@ public class MonthGrid extends View {
         barPaint.setColor(Ef.signal);
     }
 
-    public void setMonth(int daysInMonth, int offset, int todayIndex, int[] kindByDay) {
+    public void setMonth(int daysInMonth, int offset, int todayIndex, int maxDay, int[] kindByDay) {
+        this.maxDay = maxDay;
         this.daysInMonth = daysInMonth;
         this.offset = offset;
         this.todayIndex = todayIndex;
@@ -129,7 +131,7 @@ public class MonthGrid extends View {
         int pos = r * 7 + c;
         int dayNum = pos - offset + 1;
         if (dayNum < 1 || dayNum > daysInMonth) return false;
-        if (kind[dayNum] == NONE) return false;
+        if (dayNum > maxDay) return false;   // 未来的日子不能点
         if (listener != null) listener.onDayClick(dayNum);
         return true;
     }

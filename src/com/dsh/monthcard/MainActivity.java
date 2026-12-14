@@ -238,16 +238,30 @@ public class MainActivity extends Activity {
         body.addView(yearTag);
 
         TextView title = cn("本月记录", 30, Ef.ink, true);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        tlp.topMargin = dp(3);
-        body.addView(title, tlp);
 
-        TextView note = cn("一格一天，看的是当天所有游戏：两件都做完是实心，只做了一件是半墨，全没做是空心。",
-                13, Ef.ink2, false);
-        note.setLineSpacing(dp(4), 1.3f);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
-        nlp.topMargin = dp(8);
-        body.addView(note, nlp);
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(-1, -2);
+        trlp.topMargin = dp(4);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView info = cn("!", 14, Ef.ink, true);
+        info.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(0x00000000);
+        ring.setStroke(dp(1.5f), Ef.ink);
+        info.setBackground(ring);
+        info.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showLegend();
+            }
+        });
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(26), dp(26));
+        ilp.leftMargin = dp(10);
+        titleRow.addView(info, ilp);
+        body.addView(titleRow, trlp);
 
         LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(-1, dp(1));
         r1.topMargin = dp(18);
@@ -275,6 +289,30 @@ public class MainActivity extends Activity {
         body.addView(calSummary, cslp);
 
         return sv;
+    }
+
+    private void showLegend() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(10), dp(20), dp(4));
+
+        TextView a = cn("全做实心，没做完半墨。", 15, Ef.ink, false);
+        a.setLineSpacing(dp(4), 1.3f);
+        box.addView(a);
+
+        TextView b = cn("点某一天，可以给那天补记，或把记错的取消。", 13, Ef.ink2, false);
+        b.setLineSpacing(dp(4), 1.3f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        box.addView(b, lp);
+
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("// 怎么读")
+                .setView(box)
+                .setPositiveButton("好", null)
+                .create();
+        d.show();
+        styleDialog(d);
     }
 
     private View tabBar() {
@@ -329,7 +367,12 @@ public class MainActivity extends Activity {
 
     private void showPage(int page) {
         currentPage = page;
-        checkinScroll.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
+        if (page == 0) {
+            checkinScroll.setVisibility(View.VISIBLE);
+            refresh();   // 在记录页补记过之后，打卡页的数字要跟着变
+        } else {
+            checkinScroll.setVisibility(View.GONE);
+        }
         if (page == 1) rebuildRecords();
         recordsScroll.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
         styleTabs();
@@ -622,7 +665,9 @@ public class MainActivity extends Activity {
         }
 
         final List<Store.Game> snapshot = gs;
-        grid.setMonth(daysInMonth, offset, todayIndex, kinds);
+        int todayDayNum = (today >= firstEpoch && today < firstEpoch + daysInMonth)
+                ? (int) (today - firstEpoch) + 1 : 0;
+        grid.setMonth(daysInMonth, offset, todayIndex, todayDayNum, kinds);
         grid.setOnDayClick(new MonthGrid.OnDayClick() {
             public void onDayClick(int dayNum) {
                 showDay(firstEpoch + dayNum - 1, snapshot);
@@ -718,49 +763,40 @@ public class MainActivity extends Activity {
         return new int[]{should, done};
     }
 
-    /** 点某天之后的明细 */
-    private void showDay(long day, List<Store.Game> gs) {
+    /** 点某天：可以补记或取消 */
+    private void showDay(final long day, List<Store.Game> gs) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(10), dp(20), dp(4));
+        box.setPadding(dp(20), dp(10), dp(20), dp(2));
 
-        Store.Game only = calGame >= 0 && calGame < gs.size() ? gs.get(calGame) : null;
         int rows = 0;
         for (int i = 0; i < gs.size(); i++) {
             Store.Game g = gs.get(i);
-            if (only != null && g != only) continue;
+            if (calGame >= 0 && i != calGame) continue;
             if (day < g.startDay) continue;
-            int[] st = dayStateFor(g, day, Store.today());
-            if (st[0] == 0) continue;
-
-            StringBuilder miss = new StringBuilder();
-            if (g.hasCard && day <= g.expiryDay && !g.isDone(day)) miss.append("月卡没领");
-            if (g.hasTask && !g.isTaskDone(day)) {
-                if (miss.length() > 0) miss.append("、");
-                miss.append("任务没做");
-            }
+            boolean cardDue = g.hasCard && day <= g.expiryDay;
+            boolean taskDue = g.hasTask;
+            if (!cardDue && !taskDue) continue;
 
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setPadding(0, dp(10), 0, dp(10));
+            line.setPadding(0, dp(8), 0, dp(8));
 
-            TextView name = cn(g.name, 15, Ef.ink, miss.length() > 0);
+            TextView name = cn(g.name, 15, Ef.ink, true);
             line.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
 
-            TextView state = cn(miss.length() == 0 ? "都做了" : miss.toString(),
-                    13, miss.length() == 0 ? Ef.ink2 : Ef.ink, false);
-            line.addView(state);
+            if (cardDue) line.addView(dayChip(i, day, true, g.isDone(day)));
+            if (taskDue) line.addView(dayChip(i, day, false, g.isTaskDone(day)));
 
             box.addView(line, new LinearLayout.LayoutParams(-1, -2));
-            if (rows > 0) {
-                // 细线放在行上方，最后统一补
-            }
             rows++;
         }
 
         if (rows == 0) {
-            box.addView(cn("这天没有需要打卡的游戏。", 14, Ef.ink2, false));
+            TextView empty = cn("这天没有需要打卡的游戏。", 14, Ef.ink2, false);
+            empty.setPadding(0, dp(8), 0, dp(8));
+            box.addView(empty);
         }
 
         AlertDialog d = new AlertDialog.Builder(this)
@@ -771,6 +807,37 @@ public class MainActivity extends Activity {
         d.show();
         styleDialog(d);
     }
+
+    private TextView dayChip(final int index, final long day, final boolean card, boolean done) {
+        final TextView b = lab(card ? "月卡" : "任务", 12, done ? Ef.paper : Ef.ink);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setBackground(chipBg(done));
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                List<Store.Game> list = store.games();
+                if (index < 0 || index >= list.size()) return;
+                Store.Game g = list.get(index);
+                if (card) g.toggle(day);
+                else g.toggleTask(day);
+                store.save(list);
+                boolean now = card ? g.isDone(day) : g.isTaskDone(day);
+                b.setTextColor(now ? Ef.paper : Ef.ink);
+                b.setBackground(chipBg(now));
+                buildCalendar(store.games(), Store.today());
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(40));
+        lp.leftMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private android.graphics.drawable.Drawable chipBg(boolean done) {
+        return done ? new Ef.Cut(Ef.ink, 0, dp(7), Ef.BR, 0)
+                : new Ef.Cut(0x00000000, Ef.ink, dp(7), Ef.BR, dp(1));
+    }
+
 
     private void legendItem(String label, int color) {
         LinearLayout item = new LinearLayout(this);
