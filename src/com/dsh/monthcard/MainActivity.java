@@ -41,10 +41,11 @@ public class MainActivity extends Activity {
     private SwipePager pager;
     private int dragFrom = -1, dragTo = -1;
     private float dragStartY;
-    private ScrollView checkinScroll, recordsScroll;
-    private LinearLayout[] tabCells = new LinearLayout[2];
-    private TextView[] tabEn = new TextView[2];
-    private TextView[] tabZh = new TextView[2];
+    private ScrollView checkinScroll, recordsScroll, statsScroll;
+    private LinearLayout statsBody;
+    private LinearLayout[] tabCells = new LinearLayout[3];
+    private TextView[] tabEn = new TextView[3];
+    private TextView[] tabZh = new TextView[3];
     private LinearLayout listBox;
     private LinearLayout statBox;
     private MonthGrid grid;
@@ -134,9 +135,12 @@ public class MainActivity extends Activity {
         recordsScroll = pageRecords();
         pager.addView(checkinScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
         pager.addView(recordsScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        statsScroll = pageStats();
+        pager.addView(statsScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
         pager.setOnPage(new SwipePager.OnPage() {
             public void prepare(int page) {
                 if (page == 1) rebuildRecords();
+                if (page == 2) rebuildStats();
             }
 
             public void changed(int page) {
@@ -384,6 +388,153 @@ public class MainActivity extends Activity {
         b.setEnabled(enabled);
     }
 
+    private ScrollView pageStats() {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Ef.paper);
+        sv.setFillViewport(true);
+        statsBody = new LinearLayout(this);
+        statsBody.setOrientation(LinearLayout.VERTICAL);
+        statsBody.setPadding(dp(16), dp(20), dp(16), dp(28));
+        sv.addView(statsBody, new ViewGroup.LayoutParams(-1, -2));
+        return sv;
+    }
+
+    private void rebuildStats() {
+        if (statsBody == null) return;
+        statsBody.removeAllViews();
+        List<Store.Game> gs = store.games();
+        long today = Store.today();
+
+        TextView eyebrow = lab("// STATS", 11, Ef.ink2);
+        eyebrow.setLetterSpacing(0.14f);
+        statsBody.addView(eyebrow);
+        TextView title = cn("统计", 30, Ef.ink, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.topMargin = dp(3);
+        statsBody.addView(title, tlp);
+
+        int full = 0, partial = 0, miss = 0, shouldSum = 0, doneSum = 0;
+        long earliest = Long.MAX_VALUE;
+        for (int i = 0; i < gs.size(); i++) {
+            if (gs.get(i).startDay > 0 && gs.get(i).startDay < earliest) earliest = gs.get(i).startDay;
+        }
+        if (earliest != Long.MAX_VALUE) {
+            for (long d = earliest; d <= today; d++) {
+                int[] st = dayState(gs, d, today);
+                if (st[0] == 0) continue;
+                shouldSum += st[0];
+                doneSum += st[1];
+                if (st[1] == st[0]) full++;
+                else if (st[1] > 0) partial++;
+                else miss++;
+            }
+        }
+        int rate = shouldSum == 0 ? 0 : Math.round(100f * doneSum / shouldSum);
+
+        TextView field = fld((full + partial + miss) + " 天 │ 应做 " + shouldSum + " 项 │ 已做 " + doneSum + " 项", 13, Ef.ink2);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-2, -2);
+        flp.topMargin = dp(7);
+        statsBody.addView(field, flp);
+
+        LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(-1, dp(1));
+        r1.topMargin = dp(16);
+        r1.bottomMargin = dp(2);
+        statsBody.addView(rule(), r1);
+
+        LinearLayout board = new LinearLayout(this);
+        board.setOrientation(LinearLayout.HORIZONTAL);
+        board.setGravity(Gravity.CENTER_VERTICAL);
+        board.addView(statCell("全勤", String.valueOf(full), false), new LinearLayout.LayoutParams(0, -2, 1f));
+        board.addView(vRule(), new LinearLayout.LayoutParams(dp(1), dp(44)));
+        board.addView(statCell("漏签", String.valueOf(shouldSum - doneSum), (shouldSum - doneSum) > 0),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        board.addView(vRule(), new LinearLayout.LayoutParams(dp(1), dp(44)));
+        board.addView(statCell("完成率", rate + "%", rate >= 100), new LinearLayout.LayoutParams(0, -2, 1f));
+        statsBody.addView(board, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, dp(1));
+        r2.topMargin = dp(6);
+        r2.bottomMargin = dp(18);
+        statsBody.addView(rule(), r2);
+
+        statsBody.addView(sectionLabel("// BY GAME", "各游戏"), new LinearLayout.LayoutParams(-2, -2));
+
+        if (gs.isEmpty()) {
+            LinearLayout frame = new LinearLayout(this);
+            frame.setGravity(Gravity.CENTER);
+            frame.setPadding(dp(18), dp(26), dp(18), dp(26));
+            frame.setBackground(new Ef.Hatch(Ef.paper, withAlpha(Ef.ink, 0.14f), dp(9.2f), dp(1.2f)));
+            TextView empty = cn("还没有游戏，加一个之后这里会按游戏算完成率。", 14, Ef.ink2, false);
+            empty.setBackgroundColor(Ef.paper);
+            empty.setPadding(dp(12), dp(8), dp(12), dp(8));
+            frame.addView(empty);
+            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
+            elp.topMargin = dp(14);
+            statsBody.addView(frame, elp);
+            return;
+        }
+
+        for (int i = 0; i < gs.size(); i++) {
+            Store.Game g = gs.get(i);
+            int should = 0, done = 0;
+            if (g.startDay > 0) {
+                for (long d = g.startDay; d <= today; d++) {
+                    int[] st = dayStateFor(g, d, today);
+                    should += st[0];
+                    done += st[1];
+                }
+            }
+            int r = should == 0 ? 0 : Math.round(100f * done / should);
+            statsBody.addView(gameStatRow(g, should, done, r, today));
+            if (i < gs.size() - 1) statsBody.addView(rule(), new LinearLayout.LayoutParams(-1, dp(1)));
+        }
+    }
+
+    private View gameStatRow(final Store.Game g, int should, int done, int rate, long today) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(14), 0, dp(14));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = cn(g.name, 16, Ef.ink, true);
+        head.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView pct = fld(rate + "%", 16, Ef.ink);
+        pct.setFontFeatureSettings("tnum");
+        head.addView(pct);
+        row.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout track = new LinearLayout(this);
+        track.setOrientation(LinearLayout.HORIZONTAL);
+        track.setBackgroundColor(Ef.chip);
+        if (rate > 0) {
+            View fill = new View(this);
+            fill.setBackgroundColor(Ef.ink);
+            track.addView(fill, new LinearLayout.LayoutParams(0, -1, Math.min(100, rate)));
+        }
+        if (rate < 100) {
+            track.addView(new View(this), new LinearLayout.LayoutParams(0, -1, Math.max(0, 100 - Math.min(100, rate))));
+        }
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, dp(8));
+        tlp.topMargin = dp(8);
+        row.addView(track, tlp);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("应做 ").append(should).append(" │ 已做 ").append(done).append(" │ 漏 ").append(Math.max(0, should - done));
+        if (g.hasCard) {
+            sb.append(" │ 月卡连 ").append(g.streak(today)).append(" 天");
+            long left = g.left(today);
+            sb.append(left > 0 ? "，剩 " + left + " 天" : "，已到期");
+        }
+        if (g.hasTask) sb.append(" │ 任务连 ").append(g.taskStreak(today)).append(" 天");
+        TextView detail = fld(sb.toString(), 12, Ef.ink2);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
+        dlp.topMargin = dp(8);
+        row.addView(detail, dlp);
+        return row;
+    }
+
     private void showLegend() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -422,8 +573,8 @@ public class MainActivity extends Activity {
         bar.setPadding(dp(10), dp(8), dp(10), dp(8));
         bar.setBackgroundColor(Ef.panel);
 
-        String[][] meta = {{"// TODAY", "打卡"}, {"// RECORDS", "记录"}};
-        for (int i = 0; i < 2; i++) {
+        String[][] meta = {{"// TODAY", "打卡"}, {"// RECORDS", "记录"}, {"// STATS", "统计"}};
+        for (int i = 0; i < 3; i++) {
             final int idx = i;
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
@@ -476,7 +627,7 @@ public class MainActivity extends Activity {
     }
 
     private void styleTabs() {
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
             if (tabCells[i] == null) continue;
             boolean cur = i == currentPage;
             tabCells[i].setBackground(cur ? new Ef.Cut(Ef.signal, 0, dp(7), Ef.BR, 0) : null);
