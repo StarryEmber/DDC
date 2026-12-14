@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""生成 App 图标和通知小图标（纯标准库，无需 Pillow）"""
+"""生成 App 图标与通知小图标（纯标准库，无 Pillow 依赖）
+
+样式跟界面一致：墨色底 + 一块右下切角的酸黄 + 墨色对勾。
+"""
 import math
 import os
 import struct
@@ -7,8 +10,9 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-ACCENT = (76, 141, 255)
-WHITE = (255, 255, 255)
+INK = (0x16, 0x16, 0x16)
+PAPER = (0xF4, 0xF4, 0xF2)
+SIGNAL = (0xFF, 0xFA, 0x00)
 
 
 def png(path, w, h, rows):
@@ -32,12 +36,17 @@ def png(path, w, h, rows):
         f.write(blob)
 
 
-def sd_rrect(x, y, x0, y0, x1, y1, r):
-    cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-    hw, hh = (x1 - x0) / 2.0 - r, (y1 - y0) / 2.0 - r
-    qx = abs(x - cx) - hw
-    qy = abs(y - cy) - hh
-    return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
+def in_poly(x, y, pts):
+    inside = False
+    n = len(pts)
+    for i in range(n):
+        x1, y1 = pts[i]
+        x2, y2 = pts[(i + 1) % n]
+        if (y1 > y) != (y2 > y):
+            xi = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+            if x < xi:
+                inside = not inside
+    return inside
 
 
 def sd_seg(px, py, ax, ay, bx, by):
@@ -48,23 +57,23 @@ def sd_seg(px, py, ax, ay, bx, by):
     return math.hypot(px - (ax + t * vx), py - (ay + t * vy))
 
 
-def sd_check(x, y, pts, thick):
-    return min(sd_seg(x, y, *pts[i], *pts[i + 1]) for i in range(len(pts) - 1)) - thick / 2.0
-
-
 def app_icon(x, y):
-    if sd_rrect(x, y, 0.02, 0.02, 0.98, 0.98, 0.23) > 0:
-        return (0, 0, 0, 0)
-    if sd_rrect(x, y, 0.24, 0.27, 0.76, 0.73, 0.07) <= 0:
-        if sd_check(x, y, [(0.35, 0.50), (0.45, 0.61), (0.65, 0.38)], 0.085) <= 0:
-            return ACCENT + (255,)
-        return WHITE + (255,)
-    return ACCENT + (255,)
+    # 右下切角的黄块
+    block = [(0.20, 0.20), (0.80, 0.20), (0.80, 0.645), (0.645, 0.80), (0.20, 0.80)]
+    if in_poly(x, y, block):
+        d = min(sd_seg(x, y, 0.335, 0.515, 0.455, 0.635),
+                sd_seg(x, y, 0.455, 0.635, 0.685, 0.355))
+        if d < 0.052:
+            return INK + (255,)
+        return SIGNAL + (255,)
+    return INK + (255,)
 
 
 def stat_icon(x, y):
-    if sd_check(x, y, [(0.16, 0.53), (0.40, 0.77), (0.85, 0.29)], 0.16) <= 0:
-        return WHITE + (255,)
+    d = min(sd_seg(x, y, 0.16, 0.53, 0.40, 0.77),
+            sd_seg(x, y, 0.40, 0.77, 0.85, 0.29))
+    if d < 0.085:
+        return (255, 255, 255, 255)
     return (0, 0, 0, 0)
 
 
@@ -90,10 +99,8 @@ def render(path, size, scene, ss=4):
                 row.append((0, 0, 0, 0))
             else:
                 f = a / 255.0
-                row.append((int(acc[0] / n / f) if f else 0,
-                            int(acc[1] / n / f) if f else 0,
-                            int(acc[2] / n / f) if f else 0,
-                            int(round(a))))
+                row.append((int(acc[0] / n / f), int(acc[1] / n / f),
+                            int(acc[2] / n / f), int(round(a))))
         rows.append(row)
     png(path, size, size, rows)
     print("  ", os.path.relpath(path, ROOT), size)

@@ -7,7 +7,7 @@ AJ="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
 DXJAR="${DXJAR:-$ROOT/../tools/r30/dx.jar}"
 D8JAR="${D8JAR:-$ROOT/../tools/d8.jar}"
 B="$ROOT/build"
-OUT="${OUT_APK:-$ROOT/每日打卡.apk}"
+OUT="${OUT_APK:-$ROOT/DDC.apk}"
 
 [ -f "$AJ" ] || { echo "缺少 android.jar: $AJ"; exit 1; }
 

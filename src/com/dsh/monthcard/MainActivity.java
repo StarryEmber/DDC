@@ -36,6 +36,11 @@ import java.util.Set;
 public class MainActivity extends Activity {
 
     private Store store;
+    private int currentPage = 0;
+    private ScrollView checkinScroll, recordsScroll;
+    private LinearLayout[] tabCells = new LinearLayout[2];
+    private TextView[] tabEn = new TextView[2];
+    private TextView[] tabZh = new TextView[2];
     private LinearLayout listBox;
     private LinearLayout statBox;
     private LinearLayout calBox;
@@ -66,13 +71,9 @@ public class MainActivity extends Activity {
     // ---------- 界面 ----------
 
     private View buildUi() {
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Ef.paper);
-        sv.setFillViewport(true);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        sv.addView(root, new ViewGroup.LayoutParams(-1, -2));
+        root.setBackgroundColor(Ef.paper);
 
         // 命令栏
         LinearLayout bar = new LinearLayout(this);
@@ -100,9 +101,29 @@ public class MainActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(-1, dp(40)));
         root.addView(triStrip(), new LinearLayout.LayoutParams(-1, dp(3)));
 
+        // 内容区：两页共用一块
+        android.widget.FrameLayout pages = new android.widget.FrameLayout(this);
+        checkinScroll = pageCheckin();
+        recordsScroll = pageRecords();
+        recordsScroll.setVisibility(View.GONE);
+        pages.addView(checkinScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        pages.addView(recordsScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        // 底部标签栏
+        root.addView(tabBar(), new LinearLayout.LayoutParams(-1, -2));
+        return root;
+    }
+
+    private ScrollView pageCheckin() {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Ef.paper);
+        sv.setFillViewport(true);
+
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(16), dp(20), dp(16), dp(28));
+        sv.addView(body, new ViewGroup.LayoutParams(-1, -2));
 
         TextView eyebrow = lab("// DAILY CHECK", 11, Ef.ink2);
         eyebrow.setLetterSpacing(0.14f);
@@ -148,24 +169,6 @@ public class MainActivity extends Activity {
         emptyBox.setPadding(dp(14), dp(10), dp(14), dp(10));
         emptyBox.setLineSpacing(dp(3), 1.4f);
 
-        // 本月打卡格子
-        body.addView(sectionLabel("// 2026 / RECORDS", "本月记录"), vMargin(dp(22), dp(10)));
-        calBox = new LinearLayout(this);
-        calBox.setOrientation(LinearLayout.VERTICAL);
-        body.addView(calBox, new LinearLayout.LayoutParams(-1, -2));
-
-        calLegend = new LinearLayout(this);
-        calLegend.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-        glp.topMargin = dp(10);
-        body.addView(calLegend, glp);
-
-        calSummary = fld("", 13, Ef.ink2);
-        LinearLayout.LayoutParams cslp = new LinearLayout.LayoutParams(-1, -2);
-        cslp.topMargin = dp(8);
-        body.addView(calSummary, cslp);
-
-        // 主要操作
         TextView add = lab("＋  添加游戏", 15, Ef.onSignal);
         add.setGravity(Gravity.CENTER);
         add.setLetterSpacing(0.04f);
@@ -176,7 +179,7 @@ public class MainActivity extends Activity {
             }
         });
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, dp(52));
-        alp.topMargin = dp(22);
+        alp.topMargin = dp(6);
         body.addView(add, alp);
 
         LinearLayout row = new LinearLayout(this);
@@ -215,9 +218,130 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
         hlp.topMargin = dp(18);
         body.addView(hint, hlp);
-
-        root.addView(body, new LinearLayout.LayoutParams(-1, -2));
         return sv;
+    }
+
+    private ScrollView pageRecords() {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Ef.paper);
+        sv.setFillViewport(true);
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(20), dp(16), dp(28));
+        sv.addView(body, new ViewGroup.LayoutParams(-1, -2));
+
+        TextView yearTag = lab(yearText(), 11, Ef.ink2);
+        yearTag.setLetterSpacing(0.14f);
+        body.addView(yearTag);
+
+        TextView title = cn("本月记录", 30, Ef.ink, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.topMargin = dp(3);
+        body.addView(title, tlp);
+
+        TextView note = cn("一格一天，看的是当天所有游戏：两件都做完是实心，只做了一件是半墨，全没做是空心。",
+                13, Ef.ink2, false);
+        note.setLineSpacing(dp(4), 1.3f);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
+        nlp.topMargin = dp(8);
+        body.addView(note, nlp);
+
+        LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(-1, dp(1));
+        r1.topMargin = dp(18);
+        r1.bottomMargin = dp(14);
+        body.addView(rule(), r1);
+
+        calBox = new LinearLayout(this);
+        calBox.setOrientation(LinearLayout.VERTICAL);
+        body.addView(calBox, new LinearLayout.LayoutParams(-1, -2));
+
+        calLegend = new LinearLayout(this);
+        calLegend.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+        glp.topMargin = dp(12);
+        body.addView(calLegend, glp);
+
+        calSummary = fld("", 13, Ef.ink2);
+        LinearLayout.LayoutParams cslp = new LinearLayout.LayoutParams(-1, -2);
+        cslp.topMargin = dp(12);
+        body.addView(calSummary, cslp);
+
+        return sv;
+    }
+
+    private View tabBar() {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setBackgroundColor(Ef.panel);
+
+        View top = new View(this);
+        top.setBackgroundColor(Ef.rule);
+        wrap.addView(top, new LinearLayout.LayoutParams(-1, dp(1)));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(dp(10), dp(8), dp(10), dp(8));
+        bar.setBackgroundColor(Ef.panel);
+
+        String[][] meta = {{"// TODAY", "打卡"}, {"// RECORDS", "记录"}};
+        for (int i = 0; i < 2; i++) {
+            final int idx = i;
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER);
+            cell.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    showPage(idx);
+                }
+            });
+
+            TextView en = lab(meta[i][0], 9, Ef.ink2);
+            en.setLetterSpacing(0.14f);
+            en.setGravity(Gravity.CENTER);
+            TextView zh = cn(meta[i][1], 14, Ef.ink2, false);
+            zh.setGravity(Gravity.CENTER);
+            cell.addView(en, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams zlp = new LinearLayout.LayoutParams(-1, -2);
+            zlp.topMargin = dp(2);
+            cell.addView(zh, zlp);
+
+            tabCells[i] = cell;
+            tabEn[i] = en;
+            tabZh[i] = zh;
+
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+            if (i > 0) clp.leftMargin = dp(8);
+            bar.addView(cell, clp);
+        }
+
+        wrap.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        styleTabs();
+        return wrap;
+    }
+
+    private void showPage(int page) {
+        currentPage = page;
+        checkinScroll.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
+        recordsScroll.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
+        styleTabs();
+        if (page == 1) buildCalendar(store.games(), Store.today());
+    }
+
+    private void styleTabs() {
+        for (int i = 0; i < 2; i++) {
+            if (tabCells[i] == null) continue;
+            boolean cur = i == currentPage;
+            tabCells[i].setBackground(cur ? new Ef.Cut(Ef.signal, 0, dp(7), Ef.BR, 0) : null);
+            tabEn[i].setTextColor(cur ? Ef.onSignal : Ef.ink2);
+            tabZh[i].setTextColor(cur ? Ef.onSignal : Ef.ink2);
+            tabZh[i].setTypeface(Typeface.create(Typeface.DEFAULT, cur ? Typeface.BOLD : Typeface.NORMAL));
+        }
+    }
+
+    private String yearText() {
+        Calendar c = Calendar.getInstance();
+        return "// " + c.get(Calendar.YEAR) + " / RECORDS";
     }
 
     private View sectionLabel(String en, String zh) {
@@ -257,7 +381,7 @@ public class MainActivity extends Activity {
 
         buildStats(pending, gs.size(), missed);
         buildList(gs, today);
-        buildCalendar(gs, today);
+        if (currentPage == 1) buildCalendar(gs, today);
     }
 
     private void buildStats(int pending, int games, int missed) {
