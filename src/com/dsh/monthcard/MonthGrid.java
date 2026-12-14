@@ -6,6 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 
 /**
@@ -23,6 +24,9 @@ public class MonthGrid extends View {
     private final Path path = new Path();
 
     private final float gap;
+    private final int slop;
+    private float downX, downY;
+    private boolean moved;
     private final float cut;
     private final float barH;
 
@@ -45,6 +49,7 @@ public class MonthGrid extends View {
         super(c);
         float d = c.getResources().getDisplayMetrics().density;
         gap = 4 * d;
+        slop = ViewConfiguration.get(c).getScaledTouchSlop();
         cut = 4 * d;
         barH = 3 * d;
         rowGap = Math.round(4 * d);
@@ -124,16 +129,38 @@ public class MonthGrid extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getAction() != MotionEvent.ACTION_DOWN) return false;
-        int c = (int) (e.getX() / (cellW + gap));
-        int r = (int) (e.getY() / (cellH + rowGap));
-        if (c < 0 || c > 6) return false;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX();
+                downY = e.getY();
+                moved = false;
+                return hitDay(e.getX(), e.getY()) > 0;
+
+            case MotionEvent.ACTION_MOVE:
+                if (Math.abs(e.getX() - downX) > slop || Math.abs(e.getY() - downY) > slop) moved = true;
+                return true;
+
+            case MotionEvent.ACTION_UP: {
+                // 抬手才算点，横向滑过去不要误触发
+                if (moved) return true;
+                int dayNum = hitDay(e.getX(), e.getY());
+                if (dayNum > 0 && listener != null) listener.onDayClick(dayNum);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 坐标落在哪个可点的日子上；没有返回 0 */
+    private int hitDay(float x, float y) {
+        int c = (int) (x / (cellW + gap));
+        int r = (int) (y / (cellH + rowGap));
+        if (c < 0 || c > 6) return 0;
         int pos = r * 7 + c;
         int dayNum = pos - offset + 1;
-        if (dayNum < 1 || dayNum > daysInMonth) return false;
-        if (dayNum > maxDay) return false;   // 未来的日子不能点
-        if (listener != null) listener.onDayClick(dayNum);
-        return true;
+        if (dayNum < 1 || dayNum > daysInMonth) return 0;
+        if (dayNum > maxDay) return 0;
+        return dayNum;
     }
 
     private static int mix(int a, int b, float t) {

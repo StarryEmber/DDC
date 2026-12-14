@@ -52,6 +52,9 @@ public class MainActivity extends Activity {
     private int calGame = -1;   // -1 = 全部游戏
     private LinearLayout calLegend;
     private TextView calSummary;
+    private TextView monthView;
+    private TextView prevMonth, nextMonth, yearView;
+    private int monthOffset = 0;   // 0 = 本月，负数往前翻
     private TextView fieldRow;
     private TextView whenView;
     private TextView emptyBox;
@@ -268,9 +271,10 @@ public class MainActivity extends Activity {
 
         TextView yearTag = lab(yearText(), 11, Ef.ink2);
         yearTag.setLetterSpacing(0.14f);
+        yearView = yearTag;
         body.addView(yearTag);
 
-        TextView title = cn("本月记录", 30, Ef.ink, true);
+        TextView title = cn("打卡记录", 30, Ef.ink, true);
 
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -296,8 +300,23 @@ public class MainActivity extends Activity {
         titleRow.addView(info, ilp);
         body.addView(titleRow, trlp);
 
+        LinearLayout monthRow = new LinearLayout(this);
+        monthRow.setOrientation(LinearLayout.HORIZONTAL);
+        monthRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams mrlp = new LinearLayout.LayoutParams(-1, -2);
+        mrlp.topMargin = dp(10);
+        prevMonth = monthButton("上月");
+        monthView = fld("", 15, Ef.ink);
+        monthView.setGravity(Gravity.CENTER);
+        monthView.setLetterSpacing(0.06f);
+        nextMonth = monthButton("下月");
+        monthRow.addView(prevMonth);
+        monthRow.addView(monthView, new LinearLayout.LayoutParams(0, -2, 1f));
+        monthRow.addView(nextMonth);
+        body.addView(monthRow, mrlp);
+
         LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(-1, dp(1));
-        r1.topMargin = dp(18);
+        r1.topMargin = dp(16);
         r1.bottomMargin = dp(14);
         body.addView(rule(), r1);
 
@@ -322,6 +341,47 @@ public class MainActivity extends Activity {
         body.addView(calSummary, cslp);
 
         return sv;
+    }
+
+    private TextView monthButton(String text) {
+        TextView b = lab(text, 12, Ef.ink);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setMinHeight(dp(40));
+        b.setBackground(pressable(Ef.chip, 7));
+        return b;
+    }
+
+    private void shiftMonth(int delta) {
+        List<Store.Game> gs = store.games();
+        int min = minMonthOffset(gs);
+        int next = monthOffset + delta;
+        if (next > 0) next = 0;
+        if (next < min) next = min;
+        if (next == monthOffset) return;
+        monthOffset = next;
+        rebuildRecords();
+    }
+
+    /** 最早能翻到哪个月：所有游戏里最早的开始日 */
+    private int minMonthOffset(List<Store.Game> gs) {
+        long earliest = Long.MAX_VALUE;
+        for (int i = 0; i < gs.size(); i++) {
+            if (gs.get(i).startDay < earliest) earliest = gs.get(i).startDay;
+        }
+        // 最少能往回翻 12 个月；游戏开始得更早的话，跟着再往前
+        if (earliest == Long.MAX_VALUE) return -12;
+        Calendar e = dayCalendar(earliest);
+        Calendar now = Calendar.getInstance();
+        int diff = (e.get(Calendar.YEAR) - now.get(Calendar.YEAR)) * 12
+                + (e.get(Calendar.MONTH) - now.get(Calendar.MONTH));
+        return Math.min(-12, diff);
+    }
+
+    private void styleMonthButton(TextView b, boolean enabled) {
+        b.setAlpha(enabled ? 1f : 0.35f);
+        b.setBackground(enabled ? pressable(Ef.chip, 7) : null);
+        b.setEnabled(enabled);
     }
 
     private void showLegend() {
@@ -708,9 +768,23 @@ public class MainActivity extends Activity {
         Store.Game only = calGame >= 0 ? gs.get(calGame) : null;
 
         Calendar now = Calendar.getInstance();
+        now.add(Calendar.MONTH, monthOffset);
         int year = now.get(Calendar.YEAR);
         int month = now.get(Calendar.MONTH);
         int daysInMonth = now.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+        final int minOffset = minMonthOffset(gs);
+        if (monthOffset < minOffset) monthOffset = minOffset;
+        if (yearView != null) yearView.setText("// " + year + " / RECORDS");
+        if (monthView != null) monthView.setText(year + "." + two(month + 1));
+        styleMonthButton(prevMonth, monthOffset > minOffset);
+        styleMonthButton(nextMonth, monthOffset < 0);
+        prevMonth.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { shiftMonth(-1); }
+        });
+        nextMonth.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { shiftMonth(1); }
+        });
 
         Calendar first = Calendar.getInstance();
         first.set(year, month, 1, 12, 0, 0);
@@ -741,7 +815,8 @@ public class MainActivity extends Activity {
         final List<Store.Game> snapshot = gs;
         int todayDayNum = (today >= firstEpoch && today < firstEpoch + daysInMonth)
                 ? (int) (today - firstEpoch) + 1 : 0;
-        grid.setMonth(daysInMonth, offset, todayIndex, todayDayNum, kinds);
+        int maxDay = monthOffset == 0 ? todayDayNum : daysInMonth;
+        grid.setMonth(daysInMonth, offset, todayIndex, maxDay, kinds);
         grid.setOnDayClick(new MonthGrid.OnDayClick() {
             public void onDayClick(int dayNum) {
                 showDay(firstEpoch + dayNum - 1, snapshot);
@@ -754,7 +829,8 @@ public class MainActivity extends Activity {
         legendItem("今天", Ef.signal);
 
         String who = only == null ? "" : " · " + only.name;
-        calSummary.setText("本月 " + daysInMonth + " 天 │ 全勤 " + fullDays
+        String scope = monthOffset == 0 ? "本月" : year + "." + two(month + 1);
+        calSummary.setText(scope + " " + daysInMonth + " 天 │ 全勤 " + fullDays
                 + " │ 有漏 " + (partialDays + missDays) + who);
     }
 
