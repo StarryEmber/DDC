@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
 
     private Store store;
     private int currentPage = 0;
+    private SwipePager pager;
     private int dragFrom = -1, dragTo = -1;
     private float dragStartY;
     private ScrollView checkinScroll, recordsScroll;
@@ -125,24 +126,24 @@ public class MainActivity extends Activity {
         root.addView(triStrip(), new LinearLayout.LayoutParams(-1, dp(3)));
 
         // 内容区：两页共用一块，左右滑可以翻
-        SwipePager pages = new SwipePager(this);
+        pager = new SwipePager(this);
         checkinScroll = pageCheckin();
         recordsScroll = pageRecords();
-        recordsScroll.setVisibility(View.GONE);
-        pages.addView(checkinScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        pages.addView(recordsScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        pages.setOnSwipe(new SwipePager.OnSwipe() {
-            public void onSwipe(int dir) {
-                int next = currentPage + dir;
-                if (next < 0 || next > 1) return;
-                showPage(next);
-                View shown = next == 0 ? checkinScroll : recordsScroll;
-                shown.setTranslationX(dir * dp(28));
-                shown.setAlpha(0.5f);
-                shown.animate().translationX(0f).alpha(1f).setDuration(170).start();
+        pager.addView(checkinScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        pager.addView(recordsScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        pager.setOnPage(new SwipePager.OnPage() {
+            public void prepare(int page) {
+                if (page == 1) rebuildRecords();
+            }
+
+            public void changed(int page) {
+                currentPage = page;
+                if (page == 0) refresh();
+                styleTabs();
             }
         });
-        root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1f));
+        pager.setCurrent(0);
+        root.addView(pager, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         // 底部标签栏
         root.addView(tabBar(), new LinearLayout.LayoutParams(-1, -2));
@@ -398,16 +399,8 @@ public class MainActivity extends Activity {
     }
 
     private void showPage(int page) {
-        currentPage = page;
-        if (page == 0) {
-            checkinScroll.setVisibility(View.VISIBLE);
-            refresh();   // 在记录页补记过之后，打卡页的数字要跟着变
-        } else {
-            checkinScroll.setVisibility(View.GONE);
-        }
-        if (page == 1) rebuildRecords();
-        recordsScroll.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
-        styleTabs();
+        if (page == currentPage) return;
+        pager.animateTo(page);
     }
 
     /** 整页重建：动态加视图有时不会重排，重建最稳 */

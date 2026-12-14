@@ -155,3 +155,7 @@ tools/test/CalcTest.java     计算逻辑测试
 ## 协议
 
 [MIT](LICENSE) © 2026 StarryEmber
+
+---
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
