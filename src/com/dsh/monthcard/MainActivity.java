@@ -14,6 +14,7 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
@@ -37,6 +38,8 @@ public class MainActivity extends Activity {
 
     private Store store;
     private int currentPage = 0;
+    private int dragFrom = -1, dragTo = -1;
+    private float dragStartY;
     private ScrollView checkinScroll, recordsScroll;
     private LinearLayout[] tabCells = new LinearLayout[2];
     private TextView[] tabEn = new TextView[2];
@@ -509,11 +512,14 @@ public class MainActivity extends Activity {
 
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.VERTICAL);
-        r.setPadding(0, dp(13), 0, dp(13));
+        // 左边留出余量，拖动把手别落进系统返回手势区
+        r.setPadding(dp(18), dp(13), 0, dp(13));
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
+
+
 
         TextView tag = lab("No." + two(index + 1), 12, current ? Ef.onSignal : Ef.tagFg);
         tag.setLetterSpacing(0.08f);
@@ -522,6 +528,54 @@ public class MainActivity extends Activity {
         tag.setPadding(dp(7), dp(3), dp(10), dp(3));
         head.addView(tag);
 
+        final Grip grip = new Grip(this);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(18), dp(30));
+        glp.gravity = Gravity.CENTER_VERTICAL;
+        glp.leftMargin = dp(10);
+        glp.rightMargin = dp(4);
+        head.addView(grip, glp);
+
+        grip.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        dragFrom = index;
+                        dragTo = index;
+                        dragStartY = e.getRawY();
+                        r.setElevation(dp(8));
+                        r.setAlpha(0.94f);
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dy = e.getRawY() - dragStartY;
+                        r.setTranslationY(dy);
+                        int pitch = Math.max(dp(1), r.getHeight() + dp(1));
+                        int to = dragFrom + Math.round(dy / pitch);
+                        int n = store.games().size();
+                        dragTo = Math.max(0, Math.min(n - 1, to));
+                        return true;
+                    }
+                    default: {
+                        v.getParent().requestDisallowInterceptTouchEvent(false);
+                        r.setTranslationY(0);
+                        r.setElevation(0);
+                        r.setAlpha(1f);
+                        final int from = dragFrom;
+                        final int to = dragTo;
+                        dragFrom = -1;
+                        dragTo = -1;
+                        // 不能在触摸派发里直接重建列表，挪到下一个消息再动
+                        listBox.post(new Runnable() {
+                            public void run() {
+                                if (from >= 0 && to >= 0 && to != from) moveItem(from, to);
+                                else refresh();
+                            }
+                        });
+                        return true;
+                    }
+                }
+            }
+        });
         head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
         TextView meta = fld(metaText(g, left), 13, metaColor(g, left));
@@ -885,6 +939,16 @@ public class MainActivity extends Activity {
         Toast.makeText(this, g.name + (g.isTaskDone(t) ? " · 任务已完成" : " · 取消任务"), Toast.LENGTH_SHORT).show();
     }
 
+    private void moveItem(int from, int to) {
+        List<Store.Game> list = store.games();
+        if (from < 0 || from >= list.size() || to < 0 || to >= list.size()) return;
+        Store.Game g = list.remove(from);
+        list.add(to, g);
+        store.save(list);
+        refresh();
+        Toast.makeText(this, "顺序已保存", Toast.LENGTH_SHORT).show();
+    }
+
     private void openGame(String pkg) {
         Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) {
@@ -965,13 +1029,51 @@ public class MainActivity extends Activity {
     }
 
     private void pickTime() {
-        new TimePickerDialog(this, new TimePickerDialog.OnTimeSetListener() {
-            public void onTimeSet(TimePicker v, int h, int m) {
-                store.setRemind(h, m);
-                Alarms.schedule(MainActivity.this);
-                refresh();
-            }
-        }, store.hour(), store.minute(), true).show();
+        final WheelPicker hw = new WheelPicker(this, 0, 23, store.hour());
+        final WheelPicker mw = new WheelPicker(this, 0, 59, store.minute());
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(16), dp(4), dp(16), 0);
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.HORIZONTAL);
+        left.setGravity(Gravity.CENTER_VERTICAL);
+        left.addView(hw, new LinearLayout.LayoutParams(0, -2, 1f));
+        left.addView(unit("时"), new LinearLayout.LayoutParams(-2, -2));
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.HORIZONTAL);
+        right.setGravity(Gravity.CENTER_VERTICAL);
+        right.addView(mw, new LinearLayout.LayoutParams(0, -2, 1f));
+        right.addView(unit("分"), new LinearLayout.LayoutParams(-2, -2));
+
+        box.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        rlp.leftMargin = dp(6);
+        box.addView(right, rlp);
+
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("// 提醒时间")
+                .setView(box)
+                .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dlg, int w) {
+                        store.setRemind(hw.getValue(), mw.getValue());
+                        Alarms.schedule(MainActivity.this);
+                        refresh();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .create();
+        d.show();
+        styleDialog(d);
+    }
+
+    private TextView unit(String s) {
+        TextView t = cn(s, 15, Ef.ink2, false);
+        t.setPadding(dp(4), dp(6), dp(4), 0);
+        return t;
     }
 
     private void editDialog(final int index) {
