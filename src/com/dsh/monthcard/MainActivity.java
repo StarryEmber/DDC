@@ -43,7 +43,9 @@ public class MainActivity extends Activity {
     private TextView[] tabZh = new TextView[2];
     private LinearLayout listBox;
     private LinearLayout statBox;
-    private LinearLayout calBox;
+    private MonthGrid grid;
+    private LinearLayout calSelect;
+    private int calGame = -1;   // -1 = 全部游戏
     private LinearLayout calLegend;
     private TextView calSummary;
     private TextView fieldRow;
@@ -252,9 +254,14 @@ public class MainActivity extends Activity {
         r1.bottomMargin = dp(14);
         body.addView(rule(), r1);
 
-        calBox = new LinearLayout(this);
-        calBox.setOrientation(LinearLayout.VERTICAL);
-        body.addView(calBox, new LinearLayout.LayoutParams(-1, -2));
+        calSelect = new LinearLayout(this);
+        calSelect.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams selp = new LinearLayout.LayoutParams(-1, -2);
+        selp.bottomMargin = dp(16);
+        body.addView(calSelect, selp);
+
+        grid = new MonthGrid(this);
+        body.addView(grid, new LinearLayout.LayoutParams(-1, -2));
 
         calLegend = new LinearLayout(this);
         calLegend.setOrientation(LinearLayout.HORIZONTAL);
@@ -323,9 +330,21 @@ public class MainActivity extends Activity {
     private void showPage(int page) {
         currentPage = page;
         checkinScroll.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
+        if (page == 1) rebuildRecords();
         recordsScroll.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
         styleTabs();
-        if (page == 1) buildCalendar(store.games(), Store.today());
+    }
+
+    /** 整页重建：动态加视图有时不会重排，重建最稳 */
+    private void rebuildRecords() {
+        ViewGroup parent = (ViewGroup) recordsScroll.getParent();
+        if (parent == null) return;
+        int idx = parent.indexOfChild(recordsScroll);
+        parent.removeView(recordsScroll);
+        recordsScroll = pageRecords();
+        parent.addView(recordsScroll, idx, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        recordsScroll.setVisibility(View.VISIBLE);
+        buildCalendar(store.games(), Store.today());
     }
 
     private void styleTabs() {
@@ -565,8 +584,11 @@ public class MainActivity extends Activity {
     // ---------- 本月格子 ----------
 
     private void buildCalendar(List<Store.Game> gs, long today) {
-        calBox.removeAllViews();
         calLegend.removeAllViews();
+        buildSelect(gs);
+
+        if (calGame >= gs.size()) calGame = -1;
+        Store.Game only = calGame >= 0 ? gs.get(calGame) : null;
 
         Calendar now = Calendar.getInstance();
         int year = now.get(Calendar.YEAR);
@@ -575,93 +597,179 @@ public class MainActivity extends Activity {
 
         Calendar first = Calendar.getInstance();
         first.set(year, month, 1, 12, 0, 0);
-        long firstEpoch = Calc.epochDay(first.getTimeInMillis());
-        int dow = first.get(Calendar.DAY_OF_WEEK);      // 周日 = 1
-        int offset = (dow + 5) % 7;                      // 周一开头
+        final long firstEpoch = Calc.epochDay(first.getTimeInMillis());
+        int offset = (first.get(Calendar.DAY_OF_WEEK) + 5) % 7;
 
-        int cell = (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(6 * 4)) / 7;
-        cell = Math.max(dp(30), cell);
-
+        int[] kinds = new int[daysInMonth + 1];
         int fullDays = 0, partialDays = 0, missDays = 0;
-        int rows = (offset + daysInMonth + 6) / 7;
-        for (int w = 0; w < rows; w++) {
-            LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            for (int d = 0; d < 7; d++) {
-                int dayNum = w * 7 + d - offset + 1;
-                if (dayNum < 1 || dayNum > daysInMonth) {
-                    View blank = new View(this);
-                    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(cell, cell);
-                    bp.rightMargin = d < 6 ? dp(4) : 0;
-                    line.addView(blank, bp);
-                    continue;
-                }
-                long day = firstEpoch + dayNum - 1;
-                int[] st = dayState(gs, day, today);
-                if (day <= today) {
-                    if (st[0] > 0 && st[1] == st[0]) fullDays++;
-                    else if (st[1] > 0) partialDays++;
-                    else if (st[0] > 0) missDays++;
-                }
-                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(cell, -2);
-                if (d < 6) cp.rightMargin = dp(4);
-                line.addView(dayCell(dayNum, st, day == today), cp);
+        int todayIndex = -1;
+        for (int d = 1; d <= daysInMonth; d++) {
+            long day = firstEpoch + d - 1;
+            int[] st = only != null ? dayStateFor(only, day, today) : dayState(gs, day, today);
+            if (day > today || st[0] == 0) {
+                kinds[d] = MonthGrid.NONE;
+            } else if (st[1] == st[0]) {
+                kinds[d] = MonthGrid.FULL;
+                fullDays++;
+            } else if (st[1] > 0) {
+                kinds[d] = MonthGrid.PARTIAL;
+                partialDays++;
+            } else {
+                kinds[d] = MonthGrid.MISS;
+                missDays++;
             }
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            if (w < rows - 1) lp.bottomMargin = dp(4);
-            calBox.addView(line, lp);
+            if (day == today) todayIndex = d;
         }
+
+        final List<Store.Game> snapshot = gs;
+        grid.setMonth(daysInMonth, offset, todayIndex, kinds);
+        grid.setOnDayClick(new MonthGrid.OnDayClick() {
+            public void onDayClick(int dayNum) {
+                showDay(firstEpoch + dayNum - 1, snapshot);
+            }
+        });
 
         legendItem("做完了", Ef.ink);
         legendItem("漏了一部分", mix(Ef.ink, Ef.paper, 0.45f));
         legendItem("全漏", Ef.paper);
         legendItem("今天", Ef.signal);
 
+        String who = only == null ? "" : " · " + only.name;
         calSummary.setText("本月 " + daysInMonth + " 天 │ 全勤 " + fullDays
-                + " │ 有漏 " + (partialDays + missDays));
+                + " │ 有漏 " + (partialDays + missDays) + who);
     }
 
-    /** 返回 {应做, 已做} */
+    /** 全部 / 单个游戏 的切换条 */
+    private void buildSelect(final List<Store.Game> gs) {
+        calSelect.removeAllViews();
+        List<TextView> chips = new ArrayList<TextView>();
+
+        chips.add(selectChip("全部", -1));
+        for (int i = 0; i < gs.size(); i++) {
+            chips.add(selectChip(gs.get(i).name, i));
+        }
+
+        int maxW = getResources().getDisplayMetrics().widthPixels - dp(32);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int used = 0;
+        for (int i = 0; i < chips.size(); i++) {
+            TextView c = chips.get(i);
+            c.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int w = c.getMeasuredWidth() + dp(8);
+            if (used > 0 && used + w > maxW) {
+                calSelect.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                used = 0;
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(40));
+            if (used > 0) lp.leftMargin = dp(8);
+            row.addView(c, lp);
+            used += w;
+        }
+        if (row.getChildCount() > 0) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = calSelect.getChildCount() > 0 ? dp(8) : 0;
+            calSelect.addView(row, lp);
+        }
+    }
+
+    private TextView selectChip(String text, final int idx) {
+        boolean cur = idx == calGame;
+        TextView b = lab(text, 13, cur ? Ef.onSignal : Ef.ink);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(40));
+        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setBackground(cur ? pressable(Ef.signal, 7) : pressable(Ef.chip, 7));
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                calGame = idx;
+                rebuildRecords();
+            }
+        });
+        return b;
+    }
+
+    /** 返回 {应做, 已做}，全部游戏 */
     private int[] dayState(List<Store.Game> gs, long day, long today) {
         if (day > today) return new int[]{0, 0};
         int should = 0, done = 0;
         for (int i = 0; i < gs.size(); i++) {
-            Store.Game g = gs.get(i);
-            if (day < g.startDay) continue;
-            if (g.hasCard && day <= g.expiryDay) {
-                should++;
-                if (g.isDone(day)) done++;
-            }
-            if (g.hasTask) {
-                should++;
-                if (g.isTaskDone(day)) done++;
-            }
+            int[] one = dayStateFor(gs.get(i), day, today);
+            should += one[0];
+            done += one[1];
         }
         return new int[]{should, done};
     }
 
-    private View dayCell(int dayNum, int[] st, boolean isToday) {
-        LinearLayout cell = new LinearLayout(this);
-        cell.setOrientation(LinearLayout.VERTICAL);
+    /** 返回 {应做, 已做}，单个游戏 */
+    private int[] dayStateFor(Store.Game g, long day, long today) {
+        if (day > today || day < g.startDay) return new int[]{0, 0};
+        int should = 0, done = 0;
+        if (g.hasCard && day <= g.expiryDay) {
+            should++;
+            if (g.isDone(day)) done++;
+        }
+        if (g.hasTask) {
+            should++;
+            if (g.isTaskDone(day)) done++;
+        }
+        return new int[]{should, done};
+    }
 
-        boolean hasData = st[0] > 0;
-        boolean full = hasData && st[1] == st[0];
-        boolean partial = hasData && st[1] > 0 && st[1] < st[0];
+    /** 点某天之后的明细 */
+    private void showDay(long day, List<Store.Game> gs) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(10), dp(20), dp(4));
 
-        TextView v = fld(String.valueOf(dayNum), 13, hasData && (full || partial) ? Ef.paper : Ef.ink2);
-        v.setGravity(Gravity.CENTER);
-        v.setFontFeatureSettings("tnum");
-        if (full) v.setBackgroundColor(Ef.ink);
-        else if (partial) v.setBackgroundColor(mix(Ef.ink, Ef.paper, 0.45f));
-        else if (hasData) v.setBackground(new Ef.Cut(Ef.paper, Ef.rule, 0, Ef.NONE, dp(1)));
-        cell.addView(v, new LinearLayout.LayoutParams(-1, dp(30)));
+        Store.Game only = calGame >= 0 && calGame < gs.size() ? gs.get(calGame) : null;
+        int rows = 0;
+        for (int i = 0; i < gs.size(); i++) {
+            Store.Game g = gs.get(i);
+            if (only != null && g != only) continue;
+            if (day < g.startDay) continue;
+            int[] st = dayStateFor(g, day, Store.today());
+            if (st[0] == 0) continue;
 
-        View bar = new View(this);
-        if (isToday) bar.setBackgroundColor(Ef.signal);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(3));
-        bp.topMargin = dp(2);
-        cell.addView(bar, bp);
-        return cell;
+            StringBuilder miss = new StringBuilder();
+            if (g.hasCard && day <= g.expiryDay && !g.isDone(day)) miss.append("月卡没领");
+            if (g.hasTask && !g.isTaskDone(day)) {
+                if (miss.length() > 0) miss.append("、");
+                miss.append("任务没做");
+            }
+
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(0, dp(10), 0, dp(10));
+
+            TextView name = cn(g.name, 15, Ef.ink, miss.length() > 0);
+            line.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            TextView state = cn(miss.length() == 0 ? "都做了" : miss.toString(),
+                    13, miss.length() == 0 ? Ef.ink2 : Ef.ink, false);
+            line.addView(state);
+
+            box.addView(line, new LinearLayout.LayoutParams(-1, -2));
+            if (rows > 0) {
+                // 细线放在行上方，最后统一补
+            }
+            rows++;
+        }
+
+        if (rows == 0) {
+            box.addView(cn("这天没有需要打卡的游戏。", 14, Ef.ink2, false));
+        }
+
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("// " + dayLabel(day))
+                .setView(box)
+                .setPositiveButton("好", null)
+                .create();
+        d.show();
+        styleDialog(d);
     }
 
     private void legendItem(String label, int color) {
