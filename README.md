@@ -147,7 +147,8 @@ tools/test/CalcTest.java     计算逻辑测试
 
 ## 致谢
 
-- 界面按「终末地风味」的一套设计规则重做：单一强调色、切角表示可点击、细线分区、宽体英文配粗体中文
+- 界面按 [endfield-ui](https://github.com/hhikr/endfield-ui-skill) 这个 skill 的设计规则重做，
+  作者 [@hhikr](https://github.com/hhikr)：单一强调色、切角表示可点击、细线分区、宽体英文配粗体中文
 - [Saira](https://github.com/google/fonts/tree/main/ofl/saira) 字体，SIL OFL 1.1，许可证随包放在 `assets/fonts/Saira-OFL.txt`
 - 中文用系统黑体
 - README 的结构参考了 [MaaEnd](https://github.com/MaaEnd/MaaEnd)
