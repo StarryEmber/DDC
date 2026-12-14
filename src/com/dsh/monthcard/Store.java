@@ -158,6 +158,15 @@ public class Store {
         return sp.getInt("minute", 0);
     }
 
+    /** 0 = 跟随系统，1 = 浅色，2 = 深色 */
+    public int themeMode() {
+        return sp.getInt("theme", 0);
+    }
+
+    public void setThemeMode(int m) {
+        sp.edit().putInt("theme", m).apply();
+    }
+
     public void setRemind(int h, int m) {
         sp.edit().putInt("hour", h).putInt("minute", m).apply();
     }

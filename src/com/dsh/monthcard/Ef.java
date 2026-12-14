@@ -35,9 +35,17 @@ public final class Ef {
     private Ef() {
     }
 
-    public static void init(Context c) {
-        dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+    public static boolean systemDark(Context c) {
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    public static void init(Context c) {
+        init(c, systemDark(c));
+    }
+
+    public static void init(Context c, boolean forceDark) {
+        dark = forceDark;
         if (dark) {
             paper = 0xFF191919;
             panel = 0xFF222222;

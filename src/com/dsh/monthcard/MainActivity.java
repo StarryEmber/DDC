@@ -59,7 +59,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
-        Ef.init(this);
+        int mode = store.themeMode();
+        boolean dark = mode == 2 || (mode == 0 && Ef.systemDark(this));
+        setTheme(dark ? R.style.AppTheme_Dark : R.style.AppTheme);
+        Ef.init(this, dark);
         getWindow().setStatusBarColor(Ef.COMMAND);
         getWindow().setNavigationBarColor(Ef.paper);
         setContentView(buildUi());
@@ -102,6 +105,21 @@ public class MainActivity extends Activity {
         whenView = fld("", 11, Ef.COMMAND_DIM);
         whenView.setLetterSpacing(0.12f);
         bar.addView(whenView);
+
+        LinearLayout themeBtn = new LinearLayout(this);
+        themeBtn.setGravity(Gravity.CENTER);
+        themeBtn.setBackground(new Ef.Cut(0x22FFFFFF, 0, dp(7), Ef.BR, 0));
+        themeBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean nowDark = Ef.dark;
+                store.setThemeMode(nowDark ? 1 : 2);
+                recreate();
+            }
+        });
+        themeBtn.addView(new ContrastDot(this), new LinearLayout.LayoutParams(dp(16), dp(16)));
+        LinearLayout.LayoutParams tblp = new LinearLayout.LayoutParams(dp(30), dp(30));
+        tblp.leftMargin = dp(12);
+        bar.addView(themeBtn, tblp);
 
         root.addView(bar, new LinearLayout.LayoutParams(-1, dp(40)));
         root.addView(triStrip(), new LinearLayout.LayoutParams(-1, dp(3)));
